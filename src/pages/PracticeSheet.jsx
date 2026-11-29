@@ -5,6 +5,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Pause,
+  Play,
 } from "lucide-react";
 import {
   clearSession,
@@ -14,13 +16,54 @@ import {
 } from "../utils/mockSession.js";
 
 const OPTIONS = ["A", "B", "C", "D", "E"];
+const BACK_GUARD = "practiceSheetGuard";
+
+const isTimeUp = (s) =>
+  s.timerMode === "autosubmit" &&
+  s.timeRemaining != null &&
+  s.timeRemaining <= 0;
+
+// sheetOpen stays true unless the sheet was submitted. So if it is still true
+// on load, the sheet was closed or refreshed in between: start it paused.
+const restoreSession = () => {
+  const saved = loadSession();
+  return saved?.sheetOpen ? { ...saved, paused: true } : saved;
+};
+
+function Modal({ titleId, title, message, icon: Icon, iconClass, children }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4 backdrop-blur-md">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xl"
+      >
+        <div
+          className={`mx-auto flex size-12 items-center justify-center rounded-full ${iconClass}`}
+        >
+          <Icon size={22} aria-hidden="true" />
+        </div>
+        <h2 id={titleId} className="mt-3 text-lg font-extrabold text-slate-900">
+          {title}
+        </h2>
+        <p className="mt-1.5 text-sm text-slate-500">{message}</p>
+        <div className="mt-5 flex flex-col gap-2.5">{children}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function PracticeSheet() {
   const navigate = useNavigate();
-  const [session, setSession] = useState(() => loadSession());
+  const [session, setSession] = useState(restoreSession);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
   const sessionRef = useRef(session);
   const finishedRef = useRef(false);
   const hasSession = Boolean(session);
+  const paused = Boolean(session?.paused);
+  // Timer is stopped while paused or while the leave warning is open
+  const stopped = paused || showLeaveModal;
 
   const commit = useCallback((next) => {
     sessionRef.current = next;
@@ -33,9 +76,56 @@ export default function PracticeSheet() {
     if (!hasSession) navigate("/practice/setup", { replace: true });
   }, [hasSession, navigate]);
 
-  // Timer: counts real elapsed seconds so background tab throttling stays accurate
+  // Mark the sheet as open. If auto-submit time is already over, don't reopen it.
+  useEffect(() => {
+    if (!hasSession) return;
+    const cur = sessionRef.current;
+    if (isTimeUp(cur)) {
+      finishedRef.current = true;
+      commit({ ...cur, paused: false, sheetOpen: false });
+      navigate("/practice/grading", {
+        replace: true,
+        state: { autoSubmitted: true },
+      });
+      return;
+    }
+    commit({ ...cur, sheetOpen: true });
+  }, [hasSession, commit, navigate]);
+
+  // Browser/tab close (or refresh): save the sheet as paused
   useEffect(() => {
     if (!hasSession) return undefined;
+    const pauseOnExit = () => {
+      if (finishedRef.current) return;
+      commit({ ...sessionRef.current, paused: true });
+    };
+    window.addEventListener("pagehide", pauseOnExit);
+    return () => window.removeEventListener("pagehide", pauseOnExit);
+  }, [hasSession, commit]);
+
+  // Browser/phone Back button: stay on the sheet and show the warning
+  useEffect(() => {
+    if (!hasSession) return undefined;
+    const addGuard = () =>
+      window.history.pushState(
+        { ...window.history.state, [BACK_GUARD]: true },
+        ""
+      );
+
+    if (!window.history.state?.[BACK_GUARD]) addGuard();
+
+    const handlePopState = () => {
+      if (finishedRef.current) return;
+      addGuard();
+      setShowLeaveModal(true);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [hasSession]);
+
+  // Timer: counts real elapsed seconds so background tab throttling stays accurate
+  useEffect(() => {
+    if (!hasSession || stopped) return undefined;
     let last = Date.now();
 
     const id = setInterval(() => {
@@ -53,18 +143,18 @@ export default function PracticeSheet() {
       }
       commit(next);
 
-      if (
-        next.timeRemaining != null &&
-        next.timeRemaining <= 0 &&
-        next.timerMode === "autosubmit"
-      ) {
+      if (isTimeUp(next)) {
         finishedRef.current = true;
-        navigate("/practice/grading", { state: { autoSubmitted: true } });
+        commit({ ...next, paused: false, sheetOpen: false });
+        navigate("/practice/grading", {
+          replace: true,
+          state: { autoSubmitted: true },
+        });
       }
     }, 1000);
 
     return () => clearInterval(id);
-  }, [hasSession, commit, navigate]);
+  }, [hasSession, stopped, commit, navigate]);
 
   if (!session) return null;
 
@@ -81,7 +171,12 @@ export default function PracticeSheet() {
   const overtime = limited && session.timeRemaining < 0;
   const isMains = String(meta.examLevel || "").toLowerCase() === "mains";
 
+  const setPaused = (value) => {
+    commit({ ...sessionRef.current, paused: value });
+  };
+
   const setAnswer = (q, opt) => {
+    if (stopped) return;
     const cur = sessionRef.current;
     const prev = cur.answers?.[q] || { userAnswer: null, correctAnswer: null };
     const nextAnswer = {
@@ -91,23 +186,18 @@ export default function PracticeSheet() {
     commit({ ...cur, answers: { ...cur.answers, [q]: nextAnswer } });
   };
 
-  const goBack = () => {
-    if (
-      answeredCount === 0 ||
-      window.confirm(
-        "Practice chhod ke wapas jaoge? Ab tak ke marked answers delete ho jayenge."
-      )
-    ) {
-      finishedRef.current = true;
-      clearSession();
-      navigate("/practice/setup");
-    }
+  const leavePractice = () => {
+    finishedRef.current = true;
+    clearSession();
+    navigate("/practice/setup", { replace: true });
   };
 
   const submit = () => {
+    if (stopped) return;
     finishedRef.current = true;
-    saveSession(sessionRef.current);
-    navigate("/practice/grading");
+    commit({ ...sessionRef.current, paused: false, sheetOpen: false });
+    // replace removes the extra Back-guard entry from history
+    navigate("/practice/grading", { replace: true });
   };
 
   const questionNumbers = [];
@@ -123,7 +213,7 @@ export default function PracticeSheet() {
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
-              onClick={goBack}
+              onClick={() => setShowLeaveModal(true)}
               aria-label="Back to setup"
               className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 sm:px-3 sm:text-sm"
             >
@@ -157,28 +247,40 @@ export default function PracticeSheet() {
             </div>
           </div>
 
-          {/* Live Timer Pill */}
-          <div
-            role="timer"
-            aria-live="off"
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold tabular-nums shadow-2xs sm:text-sm ${
-              !limited
-                ? "border-slate-200 bg-slate-50 text-slate-700"
-                : overtime
-                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                  : "border-emerald-200 bg-emerald-50 text-emerald-800"
-            }`}
-          >
-            {overtime ? (
-              <AlertTriangle size={15} className="shrink-0 text-rose-600" aria-hidden="true" />
-            ) : (
-              <Clock
-                size={15}
-                className={`shrink-0 ${limited ? "text-emerald-600" : "text-slate-400"}`}
-                aria-hidden="true"
-              />
-            )}
-            <span>{formatClock(clockSeconds)}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPaused(true)}
+              aria-label="Pause timer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 sm:px-3 sm:text-sm"
+            >
+              <Pause size={16} aria-hidden="true" />
+              <span className="hidden sm:inline">Pause</span>
+            </button>
+
+            {/* Live Timer Pill */}
+            <div
+              role="timer"
+              aria-live="off"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold tabular-nums shadow-2xs sm:text-sm ${
+                !limited
+                  ? "border-slate-200 bg-slate-50 text-slate-700"
+                  : overtime
+                    ? "border-rose-200 bg-rose-50 text-rose-700"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              }`}
+            >
+              {overtime ? (
+                <AlertTriangle size={15} className="shrink-0 text-rose-600" aria-hidden="true" />
+              ) : (
+                <Clock
+                  size={15}
+                  className={`shrink-0 ${limited ? "text-emerald-600" : "text-slate-400"}`}
+                  aria-hidden="true"
+                />
+              )}
+              <span>{formatClock(clockSeconds)}</span>
+            </div>
           </div>
         </div>
 
@@ -293,6 +395,61 @@ export default function PracticeSheet() {
           </button>
         </div>
       </div>
+
+      {/* Pause popup */}
+      {paused && !showLeaveModal && (
+        <Modal
+          titleId="pause-title"
+          title="Practice paused"
+          message={`Timer ruka hua hai: ${formatClock(clockSeconds)}. Marked: ${answeredCount}/${total}.`}
+          icon={Pause}
+          iconClass="bg-amber-100 text-amber-700"
+        >
+          <button
+            type="button"
+            autoFocus
+            onClick={() => setPaused(false)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          >
+            <Play size={16} aria-hidden="true" />
+            <span>Resume</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLeaveModal(true)}
+            className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Practice chhodo
+          </button>
+        </Modal>
+      )}
+
+      {/* Leave warning popup */}
+      {showLeaveModal && (
+        <Modal
+          titleId="leave-title"
+          title="Warning: Practice chhodni hai?"
+          message={`Wapas jaoge to ye practice delete ho jayegi: ${answeredCount} marked answers aur timer. Ye wapas nahi aayega.`}
+          icon={AlertTriangle}
+          iconClass="bg-rose-100 text-rose-700"
+        >
+          <button
+            type="button"
+            autoFocus
+            onClick={() => setShowLeaveModal(false)}
+            className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          >
+            Nahi, yahin raho
+          </button>
+          <button
+            type="button"
+            onClick={leavePractice}
+            className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-bold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+          >
+            Haan, delete karke wapas jao
+          </button>
+        </Modal>
+      )}
     </div>
   );
 }

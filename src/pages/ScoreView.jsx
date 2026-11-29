@@ -162,6 +162,9 @@ export default function ScoreView() {
     return questionRows.filter((r) => r.state === filter);
   }, [questionRows, filter]);
 
+  // Counted from the same rows the Skipped tab shows, so both always match
+  const skippedCount = questionRows.filter((r) => r.state === "skipped").length;
+
   const handleReattempt = () => {
     if (!attempt) return;
     navigate("/practice/setup", {
@@ -418,7 +421,7 @@ export default function ScoreView() {
                     { value: "all", label: `All (${questionRows.length})` },
                     { value: "wrong", label: `Wrong (${wrong})` },
                     { value: "right", label: `Right (${correct})` },
-                    { value: "skipped", label: "Skipped" },
+                    { value: "skipped", label: `Skipped (${skippedCount})` },
                   ].map((tab) => (
                     <button
                       key={tab.value}
