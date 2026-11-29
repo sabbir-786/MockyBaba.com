@@ -18,7 +18,7 @@ import {
   getChaptersBySubject,
   getTopicsByChapterAndLevel,
 } from "../services/topicService";
-import { createSession, saveSession } from "../utils/mockSession.js";
+import { mockSession, saveSession } from "../utils/mockSession.js";
 
 const inputClass =
   "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition-colors focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
@@ -28,9 +28,13 @@ export default function PracticeSetup() {
   const location = useLocation();
   const { currentUser } = useAuth();
 
-  // Opened from TopicDashboard? Then subject, chapter, level and topic are already chosen.
+  // Preset passed from TopicDashboard or reattempt from Statistics
   const preset = location.state?.topic ? location.state : null;
+  const reattempt = location.state?.reattempt || null;
   const locked = Boolean(preset);
+
+  // ID of the attempt to replace (null if new or user opts out)
+  const [reattemptId, setReattemptId] = useState(reattempt?.attemptId || null);
 
   const [subjectId, setSubjectId] = useState(preset?.subjectId || "reasoning");
   const [chapters, setChapters] = useState([]);
@@ -40,18 +44,34 @@ export default function PracticeSetup() {
   const [level, setLevel] = useState(preset?.examLevel || "prelims");
   const [topics, setTopics] = useState([]);
   const [topicId, setTopicId] = useState(preset?.topic?.id || "");
-  const [bookName, setBookName] = useState("");
-  const [setName, setSetName] = useState("");
 
-  // Range
-  const [startQ, setStartQ] = useState("1");
-  const [endQ, setEndQ] = useState("10");
-  const [rangeTouched, setRangeTouched] = useState(false);
+  // Book & Set (prefilled if reattempting)
+  const [bookName, setBookName] = useState(reattempt?.bookName || "");
+  const [setName, setSetName] = useState(reattempt?.setName || "");
 
-  // Timer
-  const [timeMode, setTimeMode] = useState("suggested"); // suggested | manual | none
-  const [manualMins, setManualMins] = useState("");
-  const [timerMode, setTimerMode] = useState("negative"); // negative | autosubmit
+  // Range (prefilled if reattempting)
+  const [startQ, setStartQ] = useState(
+    reattempt?.startQuestion != null ? String(reattempt.startQuestion) : "1"
+  );
+  const [endQ, setEndQ] = useState(
+    reattempt?.endQuestion != null ? String(reattempt.endQuestion) : "10"
+  );
+  const [rangeTouched, setRangeTouched] = useState(Boolean(reattempt));
+
+  // Timer (prefilled if reattempting)
+  const [timeMode, setTimeMode] = useState(
+    reattempt
+      ? reattempt.timeLimitMins > 0
+        ? "manual"
+        : "none"
+      : "suggested"
+  );
+  const [manualMins, setManualMins] = useState(
+    reattempt?.timeLimitMins ? String(reattempt.timeLimitMins) : ""
+  );
+  const [timerMode, setTimerMode] = useState(
+    reattempt?.timerMode || "negative"
+  );
 
   // Past attempts (for the "next range" suggestion)
   const [history, setHistory] = useState([]);
@@ -143,10 +163,12 @@ export default function PracticeSetup() {
 
   // A different topic means the range should be suggested fresh
   useEffect(() => {
-    setRangeTouched(false);
-  }, [activeTopicId, level]);
+    if (!reattempt) {
+      setRangeTouched(false);
+    }
+  }, [activeTopicId, level, reattempt]);
 
-  // Fill the range automatically unless the user has typed their own
+  // Fill the range automatically unless user touched it or it's a reattempt
   useEffect(() => {
     if (rangeTouched) return;
     if (progress) {
@@ -198,11 +220,12 @@ export default function PracticeSetup() {
       return;
     }
 
-    const session = createSession({
+    const session = mockSession({
       startQuestion: start,
       endQuestion: end,
       timeLimitMins,
       timerMode,
+      reattemptId, // Attached to overwrite previous attempt document on submit
       meta: {
         subjectId,
         subjectName: SUBJECT_META[subjectId]?.name || subjectId,
@@ -213,6 +236,7 @@ export default function PracticeSetup() {
         examLevel: level,
         bookName: bookName.trim(),
         setName: setName.trim(),
+        reattemptId,
       },
     });
 
@@ -303,6 +327,37 @@ export default function PracticeSetup() {
         </div>
 
         <div className="space-y-5">
+          {/* REATTEMPT BANNER */}
+          {reattemptId && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-900 shadow-2xs"
+            >
+              <div className="flex items-start gap-2.5">
+                <RotateCcw
+                  size={17}
+                  className="mt-0.5 shrink-0 text-amber-600"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-bold">Reattempting previous set</p>
+                  <p className="text-xs text-amber-800/90">
+                    Book, set, and question range are prefilled. Submitting will
+                    overwrite and replace your previous score.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setReattemptId(null)}
+                className="shrink-0 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-800 shadow-2xs transition-colors hover:bg-amber-100"
+              >
+                Keep old score instead
+              </button>
+            </div>
+          )}
+
           {/* WHAT */}
           {locked ? (
             <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
@@ -331,7 +386,7 @@ export default function PracticeSetup() {
                   </span>
                 </div>
                 <p className="mt-1.5 text-lg font-extrabold tracking-tight text-slate-900">
-                  {selectedTopic.name}
+                  {selectedTopic?.name || "Topic"}
                 </p>
               </div>
 
@@ -471,7 +526,7 @@ export default function PracticeSetup() {
               </div>
             </div>
 
-            {progress && (
+            {progress && !reattemptId && (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
                 <div className="flex items-start gap-2">
                   <Sparkles

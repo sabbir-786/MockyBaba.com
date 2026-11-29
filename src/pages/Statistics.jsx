@@ -7,17 +7,15 @@ import {
   BarChart3,
   CheckCircle2,
   ChevronDown,
-  Clock,
-  Eye,
+  FileText,
   ListChecks,
   Loader2,
+  RotateCcw,
   Target,
   Timer,
-  Trash2,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { deleteExamAttempt, getUserExamHistory } from "../services/examService";
-import { syncUserLeaderboard } from "../services/leaderboardService";
+import { getUserExamHistory } from "../services/examService";
 
 /* ------------------------------------------------------------------ */
 /* Tunable thresholds                                                  */
@@ -44,25 +42,29 @@ const pretty = (s) =>
     .replace(/[-_]+/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
+const getRawBook = (attempt) =>
+  attempt?.bookName ||
+  attempt?.bookTitle ||
+  attempt?.book ||
+  attempt?.sourceName ||
+  attempt?.pdfName ||
+  "";
+
+const getRawSet = (attempt) =>
+  attempt?.setName ||
+  attempt?.setTitle ||
+  attempt?.setLabel ||
+  (attempt?.setNumber != null ? `Set ${attempt.setNumber}` : "") ||
+  attempt?.setId ||
+  "";
+
 const getBookLabel = (attempt) => {
-  const raw =
-    attempt?.bookName ||
-    attempt?.bookTitle ||
-    attempt?.book ||
-    attempt?.sourceName ||
-    attempt?.pdfName ||
-    "";
+  const raw = getRawBook(attempt);
   return raw ? pretty(raw) : null;
 };
 
 const getSetLabel = (attempt) => {
-  const raw =
-    attempt?.setName ||
-    attempt?.setTitle ||
-    attempt?.setLabel ||
-    (attempt?.setNumber != null ? `Set ${attempt.setNumber}` : "") ||
-    attempt?.setId ||
-    "";
+  const raw = getRawSet(attempt);
   return raw ? pretty(raw) : null;
 };
 
@@ -77,17 +79,6 @@ const fmtDuration = (sec) => {
 const fmtDate = (ms) =>
   ms
     ? new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-    : "Just now";
-
-const fmtDateTime = (ms) =>
-  ms
-    ? new Date(ms).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      })
     : "Just now";
 
 const dayKey = (ms) => {
@@ -311,18 +302,24 @@ function GroupRow({ name, agg, expanded, onToggle, count, countLabel, size = "lg
   );
 }
 
-/** Book + Set wise breakdown for a list of attempts (latest first). */
-function BookSetList({ list }) {
+/** Book + Set wise breakdown for a list of attempts (latest first), with Reattempt. */
+function BookSetList({ list, onReattempt }) {
   const rows = useMemo(() => {
     const map = new Map();
     list.forEach((a) => {
       const book = getBookLabel(a) || "No book";
       const set = getSetLabel(a) || "No set";
       const key = `${book}||${set}`;
-      if (!map.has(key)) map.set(key, { key, book, set, list: [], last: 0 });
+      const ts = toMillis(a.submittedAt);
+      if (!map.has(key)) {
+        map.set(key, { key, book, set, list: [], last: ts, latestAttempt: a });
+      }
       const r = map.get(key);
       r.list.push(a);
-      r.last = Math.max(r.last, toMillis(a.submittedAt));
+      if (ts >= r.last) {
+        r.last = ts;
+        r.latestAttempt = a;
+      }
     });
     return [...map.values()]
       .map((r) => ({ ...r, ...aggregate(r.list) }))
@@ -336,7 +333,7 @@ function BookSetList({ list }) {
       {rows.map((r) => {
         const st = statusOf(r.accuracy, MIN_GRADED);
         return (
-          <li key={r.key} className="flex items-center justify-between gap-2 px-2.5 py-2">
+          <li key={r.key} className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
                 {r.book}
@@ -362,6 +359,17 @@ function BookSetList({ list }) {
               >
                 {r.accuracy == null ? "--" : `${r.accuracy}%`}
               </span>
+              {onReattempt && r.latestAttempt && (
+                <button
+                  type="button"
+                  onClick={() => onReattempt(r.latestAttempt)}
+                  title="Reattempt this set (replaces last exam)"
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:border-amber-300 hover:bg-amber-100"
+                >
+                  <RotateCcw size={11} aria-hidden="true" />
+                  <span>Reattempt</span>
+                </button>
+              )}
             </div>
           </li>
         );
@@ -371,7 +379,7 @@ function BookSetList({ list }) {
 }
 
 /** Leaf row: one topic. */
-function TopicRow({ topic, showLevel }) {
+function TopicRow({ topic, showLevel, onReattempt }) {
   const st = statusOf(topic.accuracy, topic.graded);
   return (
     <div className="rounded-lg border border-slate-200/80 bg-white p-3">
@@ -397,7 +405,7 @@ function TopicRow({ topic, showLevel }) {
         <AccuracyBar accuracy={topic.accuracy} tone={st.tone} />
       </div>
       <ScoreLine agg={topic} />
-      <BookSetList list={topic.list} />
+      <BookSetList list={topic.list} onReattempt={onReattempt} />
     </div>
   );
 }
@@ -558,11 +566,6 @@ export default function Statistics() {
   // Subject / chapter expand state (keys of open rows)
   const [openRows, setOpenRows] = useState(() => new Set());
 
-  // Saved scores delete & pagination states
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
-  const [showAllScores, setShowAllScores] = useState(false);
-
   const toggleRow = (key) =>
     setOpenRows((prev) => {
       const next = new Set(prev);
@@ -594,27 +597,35 @@ export default function Statistics() {
     };
   }, [currentUser?.uid]);
 
-  const handleDeleteAttempt = async (attemptId) => {
-    if (!attemptId) return;
-    setDeletingId(attemptId);
-    setError("");
-    try {
-      await deleteExamAttempt(attemptId);
-      setHistory((prev) => prev.filter((item) => item.id !== attemptId));
-      setConfirmDeleteId(null);
-
-      // Runs in the background: a sync failure won't count as a delete failure
-      if (currentUser) {
-        syncUserLeaderboard(currentUser).catch((err) => {
-          console.error("Leaderboard sync failed:", err);
-        });
-      }
-    } catch (err) {
-      console.error("Failed to delete attempt:", err);
-      setError("Score delete nahi hua. Internet ya Firestore rules check karo.");
-    } finally {
-      setDeletingId(null);
-    }
+  const handleReattempt = (attempt) => {
+    navigate("/practice/setup", {
+      state: {
+        subjectId: attempt.subjectId || "reasoning",
+        chapter: attempt.chapterId
+          ? {
+              id: attempt.chapterId,
+              name: attempt.chapterName || pretty(attempt.chapterId),
+              subjectId: attempt.subjectId || "reasoning",
+            }
+          : null,
+        topic: attempt.topicId
+          ? {
+              id: attempt.topicId,
+              name: attempt.topicName || pretty(attempt.topicId),
+            }
+          : null,
+        examLevel: (attempt.examLevel || "prelims").toLowerCase(),
+        reattempt: {
+          attemptId: attempt.id,
+          bookName: getRawBook(attempt),
+          setName: getRawSet(attempt),
+          startQuestion: attempt.startQuestion ?? 1,
+          endQuestion: attempt.endQuestion ?? attempt.totalQuestions ?? 10,
+          timeLimitMins: attempt.timeLimitMins ?? 0,
+          timerMode: attempt.timerMode || "negative",
+        },
+      },
+    });
   };
 
   const subjectOptions = useMemo(() => {
@@ -741,11 +752,6 @@ export default function Statistics() {
     [topicRows]
   );
 
-  const visibleScores = useMemo(
-    () => (showAllScores ? filtered : filtered.slice(0, 6)),
-    [filtered, showAllScores]
-  );
-
   const expandAll = () => {
     const all = new Set();
     subjectTree.forEach((s) => {
@@ -759,9 +765,10 @@ export default function Statistics() {
 
   /* ----------------------------- render ----------------------------- */
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3 sm:px-6">
+    <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
+      {/* Page Title Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={() => navigate("/")}
@@ -772,7 +779,7 @@ export default function Statistics() {
             <span className="hidden sm:inline">Home</span>
           </button>
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-extrabold tracking-tight sm:text-base">
+            <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
               Statistics
             </h1>
             <p className="truncate text-xs text-slate-500">
@@ -780,382 +787,263 @@ export default function Statistics() {
             </p>
           </div>
         </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-16 pt-5 sm:px-6 sm:pt-6">
-        {loading && (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-24 text-sm font-medium text-slate-500"
+        <button
+          type="button"
+          onClick={() => navigate("/scorecards")}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+        >
+          <FileText size={15} aria-hidden="true" />
+          <span>Score Cards</span>
+        </button>
+      </div>
+
+      {loading && (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 py-24 text-sm font-medium text-slate-500"
+        >
+          <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+          Loading your statistics...
+        </div>
+      )}
+
+      {!loading && error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800"
+        >
+          <AlertCircle size={18} className="mt-0.5 shrink-0 text-rose-600" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {!loading && !error && history.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <BarChart3 size={28} className="mx-auto text-slate-400" aria-hidden="true" />
+          <h2 className="mt-3 text-base font-extrabold">No attempts yet</h2>
+          <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">
+            Finish one practice set and grade it. Your statistics appear here.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/practice/setup")}
+            className="mt-5 inline-flex items-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
-            <Loader2 size={18} className="animate-spin" aria-hidden="true" />
-            Loading your statistics...
-          </div>
-        )}
+            Start practice
+          </button>
+        </div>
+      )}
 
-        {!loading && error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800"
-          >
-            <AlertCircle size={18} className="mt-0.5 shrink-0 text-rose-600" aria-hidden="true" />
-            <span>{error}</span>
+      {!loading && history.length > 0 && (
+        <>
+          {/* Filters */}
+          <div className="space-y-2.5">
+            <Chips
+              label="Filter by subject"
+              options={subjectOptions}
+              value={subject}
+              onChange={setSubject}
+            />
+            <Chips
+              label="Filter by exam level"
+              options={[
+                { value: "all", label: "All levels" },
+                { value: "prelims", label: "Prelims" },
+                { value: "mains", label: "Mains" },
+              ]}
+              value={level}
+              onChange={setLevel}
+            />
           </div>
-        )}
 
-        {!loading && !error && history.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-            <BarChart3 size={28} className="mx-auto text-slate-400" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-extrabold">No attempts yet</h2>
-            <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">
-              Finish one practice set and grade it. Your statistics appear here.
+          {filtered.length === 0 ? (
+            <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+              No attempts match this filter.
             </p>
-            <button
-              type="button"
-              onClick={() => navigate("/practice/setup")}
-              className="mt-5 inline-flex items-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-            >
-              Start practice
-            </button>
-          </div>
-        )}
+          ) : (
+            <>
+              {/* Summary tiles */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatTile
+                  icon={Target}
+                  label="Accuracy"
+                  value={overall.accuracy == null ? "--" : `${overall.accuracy}%`}
+                  hint={`${overall.correct} right, ${overall.wrong} wrong`}
+                />
+                <StatTile
+                  icon={ListChecks}
+                  label="Attempted"
+                  value={overall.attempted}
+                  hint={`${overall.attempts} sets`}
+                />
+                <StatTile
+                  icon={Timer}
+                  label="Time per Q"
+                  value={overall.secPerQ == null ? "--" : `${overall.secPerQ}s`}
+                  hint={`${fmtDuration(overall.seconds)} total`}
+                />
+                <StatTile
+                  icon={AlertTriangle}
+                  label="Ungraded"
+                  value={overall.ungraded}
+                  hint="Not in accuracy"
+                />
+              </div>
 
-        {!loading && history.length > 0 && (
-          <>
-            {/* Filters */}
-            <div className="space-y-2.5">
-              <Chips
-                label="Filter by subject"
-                options={subjectOptions}
-                value={subject}
-                onChange={setSubject}
-              />
-              <Chips
-                label="Filter by exam level"
-                options={[
-                  { value: "all", label: "All levels" },
-                  { value: "prelims", label: "Prelims" },
-                  { value: "mains", label: "Mains" },
-                ]}
-                value={level}
-                onChange={setLevel}
-              />
-            </div>
-
-            {filtered.length === 0 ? (
-              <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-                No attempts match this filter.
-              </p>
-            ) : (
-              <>
-                {/* Summary tiles */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <StatTile
-                    icon={Target}
-                    label="Accuracy"
-                    value={overall.accuracy == null ? "--" : `${overall.accuracy}%`}
-                    hint={`${overall.correct} right, ${overall.wrong} wrong`}
-                  />
-                  <StatTile
-                    icon={ListChecks}
-                    label="Attempted"
-                    value={overall.attempted}
-                    hint={`${overall.attempts} sets`}
-                  />
-                  <StatTile
-                    icon={Timer}
-                    label="Time per Q"
-                    value={overall.secPerQ == null ? "--" : `${overall.secPerQ}s`}
-                    hint={`${fmtDuration(overall.seconds)} total`}
-                  />
-                  <StatTile
-                    icon={AlertTriangle}
-                    label="Ungraded"
-                    value={overall.ungraded}
-                    hint="Not in accuracy"
-                  />
-                </div>
-
-                {/* Trend */}
-                <Card
-                  title="Accuracy trend"
-                  subtitle={`Last ${trend.length} graded sets. Dotted red line = ${WEAK_BELOW}%.`}
-                >
-                  {trend.length > 0 ? (
-                    <TrendChart attempts={trend} />
-                  ) : (
-                    <p className="text-sm text-slate-500">
-                      Grade at least one set to see the trend.
-                    </p>
-                  )}
-                </Card>
-
-                {/* Weak topics */}
-                <Card
-                  title="Weak topics"
-                  subtitle={`Below ${WEAK_BELOW}% accuracy with ${MIN_GRADED}+ graded questions. Revise these first.`}
-                >
-                  {weakTopics.length === 0 ? (
-                    <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
-                      <CheckCircle2 size={16} aria-hidden="true" />
-                      No weak topic found yet. Keep practising to get more data.
-                    </p>
-                  ) : (
-                    <ul className="space-y-3">
-                      {weakTopics.map((t) => {
-                        const slow = t.secPerQ != null && t.secPerQ > SLOW_SEC_PER_Q;
-                        return (
-                          <li
-                            key={t.key}
-                            className="rounded-xl border border-rose-200/80 bg-rose-50/30 p-3.5"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-bold">{t.name}</p>
-                                {t.chapter && (
-                                  <p className="truncate text-xs text-slate-500">{t.chapter}</p>
-                                )}
-                              </div>
-                              <span className="shrink-0 text-lg font-extrabold tabular-nums text-rose-700">
-                                {t.accuracy}%
-                              </span>
-                            </div>
-                            <div className="mt-2.5">
-                              <AccuracyBar accuracy={t.accuracy} tone="rose" />
-                            </div>
-                            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                              <span>
-                                {t.correct}/{t.graded} correct
-                              </span>
-                              <span>{t.secPerQ}s per Q</span>
-                              <span>{t.attempts} sets</span>
-                              <span
-                                className={`rounded-full border px-2 py-0.5 font-semibold ${
-                                  slow ? TONES.amber.chip : TONES.rose.chip
-                                }`}
-                              >
-                                {slow
-                                  ? "Slow and inaccurate: concept gap"
-                                  : "Fast but wrong: careless or trap"}
-                              </span>
-                            </div>
-                            <BookSetList list={t.list} />
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </Card>
-
-                {/* Subject > Chapter > Topic wise scores */}
-                <Card
-                  title="Subject, chapter and topic wise score"
-                  subtitle="Lowest accuracy first. Subject kholo to chapters, chapter kholo to topics."
-                  action={
-                    <div className="flex shrink-0 items-center gap-3 text-xs font-bold text-emerald-700">
-                      <button type="button" onClick={expandAll} className="hover:text-emerald-800">
-                        Expand all
-                      </button>
-                      <button type="button" onClick={collapseAll} className="hover:text-emerald-800">
-                        Collapse
-                      </button>
-                    </div>
-                  }
-                >
-                  <div className="space-y-3">
-                    {subjectTree.map((s) => (
-                      <GroupRow
-                        key={s.id}
-                        name={s.name}
-                        agg={s}
-                        count={s.chapters.length}
-                        countLabel={s.chapters.length === 1 ? "chapter" : "chapters"}
-                        expanded={openRows.has(s.id)}
-                        onToggle={() => toggleRow(s.id)}
-                      >
-                        {s.chapters.map((c) => (
-                          <GroupRow
-                            key={c.key}
-                            size="sm"
-                            name={c.name}
-                            agg={c}
-                            count={c.topics.length}
-                            countLabel={c.topics.length === 1 ? "topic" : "topics"}
-                            expanded={openRows.has(c.key)}
-                            onToggle={() => toggleRow(c.key)}
-                          >
-                            {c.topics.map((t) => (
-                              <TopicRow key={t.key} topic={t} showLevel={level === "all"} />
-                            ))}
-                          </GroupRow>
-                        ))}
-                      </GroupRow>
-                    ))}
-                  </div>
-                </Card>
-
-                {/* Strong topics */}
-                {strongTopics.length > 0 && (
-                  <Card
-                    title="Strong topics"
-                    subtitle={`${STRONG_FROM}%+ accuracy. Revise once a week to keep them.`}
-                  >
-                    <ul className="divide-y divide-slate-100">
-                      {strongTopics.map((t) => (
-                        <li
-                          key={t.key}
-                          className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                        >
-                          <p className="truncate text-sm font-semibold">{t.name}</p>
-                          <span className="shrink-0 text-sm font-extrabold tabular-nums text-emerald-700">
-                            {t.accuracy}%
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </Card>
+              {/* Trend */}
+              <Card
+                title="Accuracy trend"
+                subtitle={`Last ${trend.length} graded sets. Dotted red line = ${WEAK_BELOW}%.`}
+              >
+                {trend.length > 0 ? (
+                  <TrendChart attempts={trend} />
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    Grade at least one set to see the trend.
+                  </p>
                 )}
+              </Card>
 
-                {/* Weekly activity */}
-                <Card title="Last 7 days" subtitle="Questions attempted per day.">
-                  <WeekBars attempts={filtered} />
-                </Card>
-
-                {/* Saved scores / Recent sets */}
-                <Card
-                  title="Saved scores"
-                  subtitle={`${filtered.length} saved ${filtered.length === 1 ? "attempt" : "attempts"}`}
-                  action={
-                    filtered.length > 6 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAllScores((v) => !v)}
-                        className="shrink-0 text-xs font-bold text-emerald-700 hover:text-emerald-800"
-                      >
-                        {showAllScores ? "Show less" : `View all (${filtered.length})`}
-                      </button>
-                    )
-                  }
-                >
-                  <ul className="divide-y divide-slate-100">
-                    {visibleScores.map((a) => {
-                      const graded = (a.correctAnswers || 0) + (a.wrongAnswers || 0);
-                      const st = statusOf(a.accuracy, Math.max(graded, MIN_GRADED));
-                      const isConfirming = confirmDeleteId === a.id;
-                      const isDeleting = deletingId === a.id;
-                      const bookLabel = getBookLabel(a);
-                      const setLabel = getSetLabel(a);
-
+              {/* Weak topics */}
+              <Card
+                title="Weak topics"
+                subtitle={`Below ${WEAK_BELOW}% accuracy with ${MIN_GRADED}+ graded questions. Revise these first.`}
+              >
+                {weakTopics.length === 0 ? (
+                  <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    No weak topic found yet. Keep practising to get more data.
+                  </p>
+                ) : (
+                  <ul className="space-y-3">
+                    {weakTopics.map((t) => {
+                      const slow = t.secPerQ != null && t.secPerQ > SLOW_SEC_PER_Q;
                       return (
                         <li
-                          key={a.id}
-                          className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                          key={t.key}
+                          className="rounded-xl border border-rose-200/80 bg-rose-50/30 p-3.5"
                         >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="truncate text-sm font-bold">
-                                {a.topicName || a.chapterName || "Practice set"}
-                              </p>
-                              {bookLabel && (
-                                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
-                                  {bookLabel}
-                                </span>
-                              )}
-                              {setLabel && (
-                                <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800">
-                                  {setLabel}
-                                </span>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold">{t.name}</p>
+                              {t.chapter && (
+                                <p className="truncate text-xs text-slate-500">{t.chapter}</p>
                               )}
                             </div>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
-                              <span className="inline-flex items-center gap-1 font-medium text-slate-600">
-                                <Clock size={11} aria-hidden="true" />
-                                {fmtDateTime(toMillis(a.submittedAt))}
-                              </span>
-                              <span>·</span>
-                              <span>
-                                Score:{" "}
-                                <strong className="font-semibold text-slate-700">
-                                  {a.score != null
-                                    ? a.score
-                                    : `${a.correctAnswers || 0}/${a.totalQuestions || 0}`}
-                                </strong>
-                              </span>
-                              <span>·</span>
-                              <span>
-                                {fmtDuration(a.timeTakenSeconds)}
-                                {a.overtimeSeconds > 0 ? " (overtime)" : ""}
-                              </span>
-                            </p>
+                            <span className="shrink-0 text-lg font-extrabold tabular-nums text-rose-700">
+                              {t.accuracy}%
+                            </span>
                           </div>
-
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="mt-2.5">
+                            <AccuracyBar accuracy={t.accuracy} tone="rose" />
+                          </div>
+                          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                            <span>
+                              {t.correct}/{t.graded} correct
+                            </span>
+                            <span>{t.secPerQ}s per Q</span>
+                            <span>{t.attempts} sets</span>
                             <span
-                              className={`rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums ${
-                                graded > 0 ? TONES[st.tone].chip : TONES.slate.chip
+                              className={`rounded-full border px-2 py-0.5 font-semibold ${
+                                slow ? TONES.amber.chip : TONES.rose.chip
                               }`}
                             >
-                              {graded > 0 ? `${a.accuracy}%` : "Ungraded"}
+                              {slow
+                                ? "Slow and inaccurate: concept gap"
+                                : "Fast but wrong: careless or trap"}
                             </span>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigate(`/statistics/${a.id}`, { state: { attempt: a } })
-                              }
-                              aria-label="View saved score"
-                              title="View score details"
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
-                            >
-                              <Eye size={14} aria-hidden="true" />
-                              <span className="hidden sm:inline">View</span>
-                            </button>
-
-                            {isConfirming ? (
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  disabled={isDeleting}
-                                  onClick={() => handleDeleteAttempt(a.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
-                                >
-                                  {isDeleting ? (
-                                    <Loader2 size={12} className="animate-spin" />
-                                  ) : (
-                                    "Confirm"
-                                  )}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isDeleting}
-                                  onClick={() => setConfirmDeleteId(null)}
-                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(a.id)}
-                                aria-label="Delete saved score"
-                                title="Delete score"
-                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
-                              >
-                                <Trash2 size={14} aria-hidden="true" />
-                              </button>
-                            )}
                           </div>
+                          <BookSetList list={t.list} onReattempt={handleReattempt} />
                         </li>
                       );
                     })}
                   </ul>
+                )}
+              </Card>
+
+              {/* Subject > Chapter > Topic wise scores */}
+              <Card
+                title="Subject, chapter and topic wise score"
+                subtitle="Lowest accuracy first. Subject kholo to chapters, chapter kholo to topics."
+                action={
+                  <div className="flex shrink-0 items-center gap-3 text-xs font-bold text-emerald-700">
+                    <button type="button" onClick={expandAll} className="hover:text-emerald-800">
+                      Expand all
+                    </button>
+                    <button type="button" onClick={collapseAll} className="hover:text-emerald-800">
+                      Collapse
+                    </button>
+                  </div>
+                }
+              >
+                <div className="space-y-3">
+                  {subjectTree.map((s) => (
+                    <GroupRow
+                      key={s.id}
+                      name={s.name}
+                      agg={s}
+                      count={s.chapters.length}
+                      countLabel={s.chapters.length === 1 ? "chapter" : "chapters"}
+                      expanded={openRows.has(s.id)}
+                      onToggle={() => toggleRow(s.id)}
+                    >
+                      {s.chapters.map((c) => (
+                        <GroupRow
+                          key={c.key}
+                          size="sm"
+                          name={c.name}
+                          agg={c}
+                          count={c.topics.length}
+                          countLabel={c.topics.length === 1 ? "topic" : "topics"}
+                          expanded={openRows.has(c.key)}
+                          onToggle={() => toggleRow(c.key)}
+                        >
+                          {c.topics.map((t) => (
+                            <TopicRow
+                              key={t.key}
+                              topic={t}
+                              showLevel={level === "all"}
+                              onReattempt={handleReattempt}
+                            />
+                          ))}
+                        </GroupRow>
+                      ))}
+                    </GroupRow>
+                  ))}
+                </div>
+              </Card>
+
+              {/* Strong topics */}
+              {strongTopics.length > 0 && (
+                <Card
+                  title="Strong topics"
+                  subtitle={`${STRONG_FROM}%+ accuracy. Revise once a week to keep them.`}
+                >
+                  <ul className="divide-y divide-slate-100">
+                    {strongTopics.map((t) => (
+                      <li
+                        key={t.key}
+                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                      >
+                        <p className="truncate text-sm font-semibold">{t.name}</p>
+                        <span className="shrink-0 text-sm font-extrabold tabular-nums text-emerald-700">
+                          {t.accuracy}%
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </Card>
-              </>
-            )}
-          </>
-        )}
-      </main>
-    </div>
+              )}
+
+              {/* Weekly activity */}
+              <Card title="Last 7 days" subtitle="Questions attempted per day.">
+                <WeekBars attempts={filtered} />
+              </Card>
+            </>
+          )}
+        </>
+      )}
+    </main>
   );
 }

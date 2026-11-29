@@ -1,11 +1,12 @@
 const KEY = "bankPracticeSession";
 
-export const createSession = ({
+export const mockSession = ({
   startQuestion,
   endQuestion,
   timeLimitMins,
   timerMode,
-  meta
+  meta = {},
+  reattemptId = null,
 }) => ({
   startQuestion,
   endQuestion,
@@ -16,7 +17,8 @@ export const createSession = ({
   timeSpent: 0,
   answers: {}, // { [q]: { userAnswer, correctAnswer, result } }
   meta, // subject, chapter, topic, level, book, set names
-  startedAt: Date.now()
+  reattemptId: reattemptId || meta?.reattemptId || null,
+  startedAt: Date.now(),
 });
 
 export const loadSession = () => {

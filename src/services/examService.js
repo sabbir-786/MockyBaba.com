@@ -110,29 +110,40 @@ export const buildAttemptFromSession = (userId, session) => {
 /* ------------------------------------------------------------------ */
 /* Write                                                               */
 /* ------------------------------------------------------------------ */
-export const saveExamAttempt = async (attemptData) => {
+export const saveExamAttempt = async (attemptData, { overwrite = false } = {}) => {
   const { id, ...data } = attemptData;
   const docRef = doc(db, COLLECTION, id);
+  const payload = {
+    ...data,
+    submittedAt: serverTimestamp(),
+  };
 
-  await setDoc(
-    docRef,
-    {
-      ...data,
-      submittedAt: serverTimestamp(),
-    },
-    { merge: true }
-  );
+  if (overwrite) {
+    await setDoc(docRef, payload);
+  } else {
+    await setDoc(docRef, payload, { merge: true });
+  }
 
   return id;
 };
 
-export const savePracticeAttempt = async (userId, session, existingAttemptId = null) => {
+export const savePracticeAttempt = async (
+  userId,
+  session,
+  existingAttemptId = null
+) => {
   if (!userId) throw new Error("You must be signed in to save results.");
 
-  const id = existingAttemptId || doc(collection(db, COLLECTION)).id;
+  const targetId =
+    existingAttemptId ||
+    session?.reattemptId ||
+    session?.meta?.reattemptId ||
+    null;
+
+  const id = targetId || doc(collection(db, COLLECTION)).id;
   const attempt = buildAttemptFromSession(userId, session);
 
-  await saveExamAttempt({ id, ...attempt });
+  await saveExamAttempt({ id, ...attempt }, { overwrite: Boolean(targetId) });
   return id;
 };
 

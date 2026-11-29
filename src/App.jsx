@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Layout from "./components/Layout";
 import AuthPage from "./pages/AuthPage";
 import Home from "./pages/Home";
 import SubjectDashboard from "./pages/SubjectDashboard";
@@ -14,7 +15,7 @@ import Statistics from "./pages/Statistics";
 import ScoreView from "./pages/ScoreView";
 import Leaderboard from "./pages/Leaderboard";
 import UserProfileView from "./pages/UserProfileView";
-
+import ScoreCard from "./pages/ScoreCard";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -33,40 +34,47 @@ export default function App() {
 
       <div id="main-content" className="app-main" tabIndex={-1}>
         <Routes>
-          {/* Unified Google Login/Signup */}
+          {/* Public Auth Routes (no NavigationBar or Footer) */}
           <Route path="/login" element={<AuthPage />} />
           <Route path="/signup" element={<AuthPage />} />
           <Route path="/auth" element={<AuthPage />} />
 
-          {/* Navigation */}
-          <Route path="/" element={protect(<Home />)} />
-          <Route path="/subject/:subjectId" element={protect(<SubjectDashboard />)} />
-          <Route path="/chapter/:chapterId" element={protect(<ChapterDashboard />)} />
-          <Route path="/chapter/:chapterId/:level/topics" element={protect(<TopicDashboard />)} />
-
-          {/* Book Practice Flow: Setup -> Sheet -> Grading -> Result */}
-          <Route path="/practice/setup" element={protect(<PracticeSetup />)} />
+          {/* Distraction-free Active Practice Routes (protected, no Layout) */}
           <Route path="/practice/sheet" element={protect(<PracticeSheet />)} />
           <Route path="/practice/grading" element={protect(<PracticeGrading />)} />
-          <Route path="/practice/result" element={protect(<PracticeResult />)} />
 
-          {/* Statistics & Score Details */}
-          <Route path="/statistics" element={protect(<Statistics />)} />
-          <Route path="/statistics/:attemptId" element={protect(<ScoreView />)} />
+          {/* Authenticated Routes WITH shared NavigationBar & Footer */}
+          <Route element={protect(<Layout />)}>
+            <Route path="/" element={<Home />} />
+            <Route path="/subject/:subjectId" element={<SubjectDashboard />} />
+            <Route path="/chapter/:chapterId" element={<ChapterDashboard />} />
+            <Route
+              path="/chapter/:chapterId/:level/topics"
+              element={<TopicDashboard />}
+            />
 
+            <Route path="/practice/setup" element={<PracticeSetup />} />
+            <Route path="/practice/result" element={<PracticeResult />} />
 
-          <Route path="/leaderboard" element={protect(<Leaderboard />)} />
-<Route path="/leaderboard/:userId" element={protect(<UserProfileView />)} />
+            {/* Statistics & Score Cards */}
+            <Route path="/statistics" element={<Statistics />} />
+            <Route path="/statistics/:attemptId" element={<ScoreView />} />
+            <Route path="/scorecards" element={<ScoreCard />} />
 
-          {/* Later phases (uncomment as each file is created) */}
-          {/* <Route
-            path="/admin"
-            element={
-              <ProtectedRoute requireAdmin>
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          /> */}
+            {/* Leaderboard */}
+            <Route path="/leaderboard" element={<Leaderboard />} />
+            <Route path="/leaderboard/:userId" element={<UserProfileView />} />
+
+            {/* Later phases (uncomment as each file is created) */}
+            {/* <Route
+              path="/admin"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            /> */}
+          </Route>
 
           {/* Catch-all fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
