@@ -21,6 +21,15 @@ const toMillis = (ts) => {
   return Number.isNaN(parsed) ? 0 : parsed;
 };
 
+// Old records without an attempted count fall back to right + wrong
+const attemptedOf = (a) =>
+  Number(a?.attemptedQuestions) ||
+  (Number(a?.correctAnswers) || 0) + (Number(a?.wrongAnswers) || 0);
+
+// Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
+const calcAccuracy = (correct, attempted) =>
+  attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+
 /**
  * Recomputes and saves the user's public leaderboard profile from their examAttempts.
  * Call this after saving or deleting an attempt.
@@ -40,7 +49,8 @@ export const syncUserLeaderboard = async (user) => {
   history.forEach((a) => {
     const correct = a.correctAnswers || 0;
     const wrong = a.wrongAnswers || 0;
-    const attempted = a.attemptedQuestions || 0;
+    const attempted = attemptedOf(a);
+    const setAccuracy = calcAccuracy(correct, attempted);
     const marks = a.score != null ? Number(a.score) : correct;
 
     totalMarks += marks;
@@ -59,20 +69,19 @@ export const syncUserLeaderboard = async (user) => {
           subjectId: a.subjectId || "",
           attempts: 1,
           attemptedQuestions: attempted,
-          bestAccuracy: a.accuracy || 0,
+          bestAccuracy: setAccuracy,
           lastAttemptAt: submittedMs,
         });
       } else {
         existing.attempts += 1;
         existing.attemptedQuestions += attempted;
-        existing.bestAccuracy = Math.max(existing.bestAccuracy, a.accuracy || 0);
+        existing.bestAccuracy = Math.max(existing.bestAccuracy, setAccuracy);
         existing.lastAttemptAt = Math.max(existing.lastAttemptAt, submittedMs);
       }
     }
   });
 
-  const graded = totalCorrect + totalWrong;
-  const accuracy = graded > 0 ? Math.round((totalCorrect / graded) * 100) : 0;
+  const accuracy = calcAccuracy(totalCorrect, totalAttempted);
 
   // history is already sorted newest first
   const latest = history[0] || null;
@@ -83,9 +92,9 @@ export const syncUserLeaderboard = async (user) => {
         examLevel: latest.examLevel || "prelims",
         correctAnswers: latest.correctAnswers || 0,
         wrongAnswers: latest.wrongAnswers || 0,
-        attemptedQuestions: latest.attemptedQuestions || 0,
+        attemptedQuestions: attemptedOf(latest),
         totalQuestions: latest.totalQuestions || 0,
-        accuracy: latest.accuracy || 0,
+        accuracy: calcAccuracy(latest.correctAnswers || 0, attemptedOf(latest)),
         timeTakenSeconds: latest.timeTakenSeconds || 0,
         submittedAt: toMillis(latest.submittedAt),
       }

@@ -12,6 +12,18 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { getTopUsers, syncUserLeaderboard } from "../services/leaderboardService";
 
+// Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
+// Calculated from the saved totals, so an old saved accuracy value is ignored.
+// If a record has no totals, the saved value is shown.
+const accuracyOf = (u) => {
+  if (typeof u.totalCorrect !== "number" || typeof u.totalAttempted !== "number") {
+    return u.accuracy || 0;
+  }
+  return u.totalAttempted > 0
+    ? Math.round((u.totalCorrect / u.totalAttempted) * 100)
+    : 0;
+};
+
 export default function Leaderboard() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
@@ -183,7 +195,7 @@ export default function Leaderboard() {
                           )}
                         </p>
                         <p className="truncate text-xs text-slate-500">
-                          {u.totalSets || 0} sets · {u.accuracy || 0}% accuracy
+                          {u.totalSets || 0} sets · {accuracyOf(u)}% accuracy
                         </p>
                       </div>
                     </div>

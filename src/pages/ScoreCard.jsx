@@ -136,12 +136,12 @@ const solvedOf = (a) =>
   Number(a.attemptedQuestions) ||
   (Number(a.correctAnswers) || 0) + (Number(a.wrongAnswers) || 0);
 
-const accuracyOf = (a) => {
-  const correct = Number(a.correctAnswers) || 0;
-  const graded = correct + (Number(a.wrongAnswers) || 0);
-  if (graded <= 0) return null;
-  return Math.round(a.accuracy ?? (correct / graded) * 100);
-};
+// Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
+const calcAccuracy = (correct, attempted) =>
+  attempted > 0 ? Math.round((correct / attempted) * 100) : null;
+
+// Always calculated from the counts, so a stored (old) accuracy value is ignored
+const accuracyOf = (a) => calcAccuracy(Number(a.correctAnswers) || 0, solvedOf(a));
 
 const summarize = (items) => {
   const result = { exams: items.length, solved: 0, correct: 0, wrong: 0, subjects: {} };
@@ -152,8 +152,7 @@ const summarize = (items) => {
     const name = pretty(a.subjectId);
     result.subjects[name] = (result.subjects[name] || 0) + 1;
   });
-  const graded = result.correct + result.wrong;
-  result.accuracy = graded > 0 ? Math.round((result.correct / graded) * 100) : null;
+  result.accuracy = calcAccuracy(result.correct, result.solved);
   return result;
 };
 
@@ -280,7 +279,6 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
   const [deleting, setDeleting] = useState(false);
   const [localError, setLocalError] = useState("");
 
-  const graded = (Number(a.correctAnswers) || 0) + (Number(a.wrongAnswers) || 0);
   const accuracy = accuracyOf(a);
   const isMains = (a.examLevel || "prelims").toLowerCase() === "mains";
   const bookLabel = getBookLabel(a);
@@ -357,7 +355,7 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
             accuracy
           )}`}
         >
-          {accuracy == null ? "Ungraded" : `${accuracy}%`}
+          {accuracy == null ? "—" : `${accuracy}%`}
         </span>
       </div>
 
@@ -365,7 +363,7 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
       <div
         className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"
         role="img"
-        aria-label={accuracy == null ? "No graded answers" : `Accuracy ${accuracy}%`}
+        aria-label={accuracy == null ? "No attempted questions" : `Accuracy ${accuracy}%`}
       >
         <div
           className={`h-full rounded-full transition-all motion-reduce:transition-none ${accuracyBar(

@@ -84,6 +84,12 @@ export default function PracticeResult() {
   const saved = Boolean(session.attemptId);
   const meta = session.meta || {};
 
+  // Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
+  const accuracy =
+    attempt.attemptedQuestions > 0
+      ? Math.round((attempt.correctAnswers / attempt.attemptedQuestions) * 100)
+      : null;
+
   const leaveTo = (path, navOptions) => {
     if (
       !saved &&
@@ -219,7 +225,7 @@ export default function PracticeResult() {
             />
             <SummaryStat
               label="Accuracy"
-              value={`${attempt.accuracy}%`}
+              value={accuracy == null ? "—" : `${accuracy}%`}
               tone="teal"
             />
           </div>

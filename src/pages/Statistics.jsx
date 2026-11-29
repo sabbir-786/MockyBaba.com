@@ -21,7 +21,7 @@ import { getUserExamHistory } from "../services/examService";
 /* ------------------------------------------------------------------ */
 const WEAK_BELOW = 60; // accuracy % under this = weak
 const STRONG_FROM = 80; // accuracy % from this = strong
-const MIN_GRADED = 5; // topic needs this many graded Qs before it is judged
+const MIN_ATTEMPTED = 5; // topic needs this many attempted Qs before it is judged
 const SLOW_SEC_PER_Q = 75; // sec/question above this = slow
 const TREND_POINTS = 10; // attempts shown in the trend chart
 
@@ -92,6 +92,15 @@ const scoreOf = (a) => {
   return a?.correctAnswers || 0;
 };
 
+// Old records without an attempted count fall back to right + wrong
+const attemptedOf = (a) =>
+  Number(a?.attemptedQuestions) ||
+  (Number(a?.correctAnswers) || 0) + (Number(a?.wrongAnswers) || 0);
+
+// Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
+const calcAccuracy = (correct, attempted) =>
+  attempted > 0 ? Math.round((correct / attempted) * 100) : null;
+
 const trim1 = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** Combine many attempts into one set of totals. */
@@ -107,7 +116,7 @@ const aggregate = (list) => {
     totalQ: 0,
   };
   list.forEach((a) => {
-    t.attempted += a.attemptedQuestions || 0;
+    t.attempted += attemptedOf(a);
     t.correct += a.correctAnswers || 0;
     t.wrong += a.wrongAnswers || 0;
     t.ungraded += a.ungradedQuestions || 0;
@@ -115,14 +124,13 @@ const aggregate = (list) => {
     t.marks += scoreOf(a);
     t.totalQ += a.totalQuestions || 0;
   });
-  t.graded = t.correct + t.wrong;
-  t.accuracy = t.graded > 0 ? Math.round((t.correct / t.graded) * 100) : null;
+  t.accuracy = calcAccuracy(t.correct, t.attempted);
   t.secPerQ = t.attempted > 0 ? Math.round(t.seconds / t.attempted) : null;
   return t;
 };
 
-const statusOf = (accuracy, graded) => {
-  if (accuracy == null || graded < MIN_GRADED)
+const statusOf = (accuracy, attempted) => {
+  if (accuracy == null || attempted < MIN_ATTEMPTED)
     return { label: "Not enough data", tone: "slate" };
   if (accuracy < WEAK_BELOW) return { label: "Weak", tone: "rose" };
   if (accuracy >= STRONG_FROM) return { label: "Strong", tone: "emerald" };
@@ -252,7 +260,7 @@ function ScoreLine({ agg }) {
 
 /** Expandable row used for subject and chapter levels. */
 function GroupRow({ name, agg, expanded, onToggle, count, countLabel, size = "lg", children }) {
-  const st = statusOf(agg.accuracy, agg.graded);
+  const st = statusOf(agg.accuracy, agg.attempted);
   const isLg = size === "lg";
   return (
     <div
@@ -330,7 +338,7 @@ function BookSetList({ list, onReattempt }) {
   return (
     <ul className="mt-2.5 divide-y divide-slate-100 rounded-lg border border-slate-200/80 bg-slate-50/60">
       {rows.map((r) => {
-        const st = statusOf(r.accuracy, MIN_GRADED);
+        const st = statusOf(r.accuracy, MIN_ATTEMPTED);
         return (
           <li key={r.key} className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -353,7 +361,7 @@ function BookSetList({ list, onReattempt }) {
               </span>
               <span
                 className={`rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                  r.graded > 0 ? TONES[st.tone].chip : TONES.slate.chip
+                  r.accuracy != null ? TONES[st.tone].chip : TONES.slate.chip
                 }`}
               >
                 {r.accuracy == null ? "--" : `${r.accuracy}%`}
@@ -379,7 +387,7 @@ function BookSetList({ list, onReattempt }) {
 
 /** Leaf row: one topic. */
 function TopicRow({ topic, showLevel, onReattempt }) {
-  const st = statusOf(topic.accuracy, topic.graded);
+  const st = statusOf(topic.accuracy, topic.attempted);
   return (
     <div className="rounded-lg border border-slate-200/80 bg-white p-3">
       <div className="flex items-start justify-between gap-3">
@@ -423,12 +431,10 @@ function TrendChart({ attempts }) {
     attempts.length === 1 ? W / 2 : padX + (i / (attempts.length - 1)) * innerW;
   const y = (v) => padTop + (1 - v / 100) * innerH;
 
-  const points = attempts.map((a, i) => ({
-    cx: x(i),
-    cy: y(a.accuracy || 0),
-    v: a.accuracy || 0,
-    d: fmtDate(toMillis(a.submittedAt)),
-  }));
+  const points = attempts.map((a, i) => {
+    const v = calcAccuracy(a.correctAnswers || 0, attemptedOf(a)) ?? 0;
+    return { cx: x(i), cy: y(v), v, d: fmtDate(toMillis(a.submittedAt)) };
+  });
 
   return (
     <svg
@@ -515,7 +521,7 @@ function WeekBars({ attempts }) {
       const ms = toMillis(a.submittedAt);
       if (!ms) return;
       const slot = out.find((d) => d.key === dayKey(ms));
-      if (slot) slot.count += a.attemptedQuestions || 0;
+      if (slot) slot.count += attemptedOf(a);
     });
     return out;
   }, [attempts]);
@@ -647,11 +653,11 @@ export default function Statistics() {
 
   const overall = useMemo(() => aggregate(filtered), [filtered]);
 
-  // Oldest -> newest, last N attempts that have graded data
+  // Oldest -> newest, last N attempts with at least one attempted question
   const trend = useMemo(
     () =>
       [...filtered]
-        .filter((a) => (a.correctAnswers || 0) + (a.wrongAnswers || 0) > 0)
+        .filter((a) => attemptedOf(a) > 0)
         .sort((a, b) => toMillis(a.submittedAt) - toMillis(b.submittedAt))
         .slice(-TREND_POINTS),
     [filtered]
@@ -729,9 +735,9 @@ export default function Statistics() {
     return [...map.values()]
       .map((t) => {
         const agg = aggregate(t.list);
-        return { ...t, ...agg, status: statusOf(agg.accuracy, agg.graded) };
+        return { ...t, ...agg, status: statusOf(agg.accuracy, agg.attempted) };
       })
-      .filter((t) => t.graded > 0);
+      .filter((t) => t.attempted > 0);
   }, [filtered]);
 
   const weakTopics = useMemo(
@@ -857,7 +863,7 @@ export default function Statistics() {
                   icon={Target}
                   label="Accuracy"
                   value={overall.accuracy == null ? "--" : `${overall.accuracy}%`}
-                  hint={`${overall.correct} right, ${overall.wrong} wrong`}
+                  hint={`${overall.correct} right of ${overall.attempted} attempted`}
                 />
                 <StatTile
                   icon={ListChecks}
@@ -875,20 +881,20 @@ export default function Statistics() {
                   icon={AlertTriangle}
                   label="Ungraded"
                   value={overall.ungraded}
-                  hint="Not in accuracy"
+                  hint="Counted as attempted"
                 />
               </div>
 
               {/* Trend */}
               <Card
                 title="Accuracy trend"
-                subtitle={`Last ${trend.length} graded sets. Dotted red line = ${WEAK_BELOW}%.`}
+                subtitle={`Last ${trend.length} attempted sets. Dotted red line = ${WEAK_BELOW}%.`}
               >
                 {trend.length > 0 ? (
                   <TrendChart attempts={trend} />
                 ) : (
                   <p className="text-sm text-slate-500">
-                    Grade at least one set to see the trend.
+                    Attempt at least one set to see the trend.
                   </p>
                 )}
               </Card>
@@ -896,7 +902,7 @@ export default function Statistics() {
               {/* Weak topics */}
               <Card
                 title="Weak topics"
-                subtitle={`Below ${WEAK_BELOW}% accuracy with ${MIN_GRADED}+ graded questions. Revise these first.`}
+                subtitle={`Below ${WEAK_BELOW}% accuracy with ${MIN_ATTEMPTED}+ attempted questions. Revise these first.`}
               >
                 {weakTopics.length === 0 ? (
                   <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
@@ -928,7 +934,7 @@ export default function Statistics() {
                           </div>
                           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                             <span>
-                              {t.correct}/{t.graded} correct
+                              {t.correct}/{t.attempted} correct
                             </span>
                             <span>{t.secPerQ}s per Q</span>
                             <span>{t.attempts} sets</span>

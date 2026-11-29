@@ -218,12 +218,14 @@ export default function ScoreView() {
   const correct = attempt?.correctAnswers || 0;
   const wrong = attempt?.wrongAnswers || 0;
   const ungraded = attempt?.ungradedQuestions || 0;
-  const attempted = attempt?.attemptedQuestions || 0;
+  const attempted = Number(attempt?.attemptedQuestions) || correct + wrong;
   const total = attempt?.totalQuestions || 0;
-  const graded = correct + wrong;
+  // Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
+  // Calculated from the counts, so a stored (old) accuracy value is ignored
+  const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : null;
   const secPerQ =
     attempted > 0 ? Math.round((attempt?.timeTakenSeconds || 0) / attempted) : null;
-  const st = statusOf(attempt?.accuracy, Math.max(graded, MIN_GRADED));
+  const st = statusOf(accuracy, Math.max(attempted, MIN_GRADED));
   const bookLabel = getBookLabel(attempt);
   const setLabel = getSetLabel(attempt);
 
@@ -349,10 +351,10 @@ export default function ScoreView() {
               )}
               <span
                 className={`rounded-full border px-2.5 py-0.5 ${
-                  graded > 0 ? TONES[st.tone] : TONES.slate
+                  accuracy != null ? TONES[st.tone] : TONES.slate
                 }`}
               >
-                {graded > 0 ? `${attempt.accuracy}% Accuracy` : "Ungraded"}
+                {accuracy != null ? `${accuracy}% Accuracy` : "— Accuracy"}
               </span>
             </div>
 
