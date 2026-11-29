@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   BarChart3,
   CheckCircle2,
   ChevronDown,
@@ -768,24 +767,13 @@ export default function Statistics() {
     <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
       {/* Page Title Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate("/")}
-            aria-label="Back to Home"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 sm:px-3 sm:text-sm"
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">Home</span>
-          </button>
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-              Statistics
-            </h1>
-            <p className="truncate text-xs text-slate-500">
-              Accuracy, speed and weak topics
-            </p>
-          </div>
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+            Statistics
+          </h1>
+          <p className="truncate text-xs text-slate-500">
+            Accuracy, speed and weak topics
+          </p>
         </div>
 
         <button

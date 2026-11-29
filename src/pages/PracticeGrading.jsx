@@ -103,16 +103,16 @@ export default function PracticeGrading() {
   };
 
   const handleFinish = () => {
-    if (
-      ungradedCount > 0 &&
-      !window.confirm(
-        `${ungradedCount} question ka actual answer select nahi kiya. Unhe accuracy me count nahi kiya jayega. Continue?`
-      )
-    ) {
-      return;
-    }
-    saveAndContinue();
-  };
+  if (
+    ungradedCount > 0 &&
+    !window.confirm(
+      `${ungradedCount} question ka actual answer select nahi kiya. Ye attempted me count honge par correct me nahi, isliye accuracy kam ho sakti hai. Continue?`
+    )
+  ) {
+    return;
+  }
+  saveAndContinue();
+};
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">

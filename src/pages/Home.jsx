@@ -2,16 +2,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
-  BarChart3,
-  BookOpen,
   Brain,
   Calculator,
-  CheckCircle2,
   ChevronRight,
   Edit3,
   GraduationCap,
   RefreshCw,
-  Target,
   User,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -29,9 +25,9 @@ const LEADERBOARD_TABS = [
 ];
 
 const RANK_STYLES = [
-  "border-amber-200 bg-amber-100 text-amber-800",
-  "border-slate-300 bg-slate-200 text-slate-800",
-  "border-orange-200 bg-orange-100 text-orange-800",
+  "border-amber-200 bg-amber-50 text-amber-800",
+  "border-slate-200 bg-slate-100 text-slate-700",
+  "border-orange-200 bg-orange-50 text-orange-800",
 ];
 
 const SUBJECTS = [
@@ -67,7 +63,8 @@ const SUBJECTS = [
   },
 ];
 
-const formatNumber = (value) => new Intl.NumberFormat("en-IN").format(value);
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
 
 function getCurriculumCounts(subjectId) {
   const chapters = DEFAULT_CHAPTERS?.[subjectId] || [];
@@ -92,26 +89,6 @@ function getAttemptStats(items) {
       return result;
     },
     { sessions: 0, attempted: 0, correct: 0, graded: 0 }
-  );
-}
-
-const getAccuracy = ({ correct, graded }) =>
-  graded > 0 ? Math.round((correct / graded) * 100) : null;
-
-function StatCard({ icon: Icon, label, value, footnote }) {
-  return (
-    <article className="flex min-w-0 items-start gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors hover:border-emerald-200 sm:p-6">
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-        <Icon size={20} strokeWidth={2} aria-hidden="true" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs font-medium text-slate-500 sm:text-sm">{label}</p>
-        <p className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">
-          {value}
-        </p>
-        <p className="mt-1 text-xs text-slate-400">{footnote}</p>
-      </div>
-    </article>
   );
 }
 
@@ -167,25 +144,22 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
   }, [tab, currentUserId, retryKey]);
 
   return (
-    <section className="pt-12 sm:pt-14" aria-labelledby="leaderboard-title">
+    <section className="pt-10 sm:pt-12" aria-labelledby="leaderboard-title">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-extrabold tracking-[0.17em] text-emerald-600">
-            COMMUNITY RANKING
-          </p>
           <h2
             id="leaderboard-title"
-            className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[30px]"
+            className="text-xl font-bold tracking-tight text-slate-800 sm:text-2xl"
           >
-            Leaderboard<span className="text-emerald-600">.</span>
+            Leaderboard
           </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
+          <p className="mt-1.5 text-sm leading-6 text-slate-500">
             Top {HOME_LEADERBOARD_LIMIT} aspirants. Tap a user to view details.
           </p>
         </div>
 
         <div
-          className="grid w-full grid-cols-2 gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-2xs sm:w-auto"
+          className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white/70 p-1 sm:w-auto"
           role="group"
           aria-label="Sort leaderboard"
         >
@@ -195,10 +169,10 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
               type="button"
               aria-pressed={tab === item.value}
               onClick={() => setTab(item.value)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+              className={`min-h-10 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors motion-reduce:transition-none ${focusRing} ${
                 tab === item.value
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50"
+                  ? "bg-emerald-100/80 text-emerald-900"
+                  : "text-slate-600 hover:bg-slate-100"
               }`}
             >
               {item.label}
@@ -207,7 +181,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/80">
         {loading ? (
           <p role="status" className="py-10 text-center text-sm text-slate-500">
             Loading leaderboard...
@@ -237,13 +211,13 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
                   <button
                     type="button"
                     onClick={() => onOpenUser(user)}
-                    className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-emerald-50/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 sm:px-5 ${
-                      isMe ? "bg-emerald-50/40" : ""
+                    className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 sm:px-5 ${
+                      isMe ? "bg-emerald-50/60" : ""
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <span
-                        className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-extrabold tabular-nums ${
+                        className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums ${
                           RANK_STYLES[index] ||
                           "border-slate-200 bg-slate-50 text-slate-600"
                         }`}
@@ -255,23 +229,23 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
 
                       <span className="min-w-0">
                         <span className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-bold text-slate-900">
+                          <span className="truncate text-sm font-semibold text-slate-800">
                             {user.displayName || "Student"}
                           </span>
                           {isMe && (
-                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
                               You
                             </span>
                           )}
                         </span>
                         <span className="block truncate text-xs text-slate-500">
-                          {user.totalSets || 0} sets · {user.accuracy || 0}% accuracy
+                          {user.totalSets || 0} sets, {user.accuracy || 0}% accuracy
                         </span>
                       </span>
                     </span>
 
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-sm font-extrabold tabular-nums text-slate-900">
+                      <span className="text-sm font-bold tabular-nums text-slate-800">
                         {tab === "totalMarks"
                           ? `${user.totalMarks ?? 0} pts`
                           : `${user.totalAttempted ?? 0} Qs`}
@@ -292,7 +266,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         <button
           type="button"
           onClick={onViewAll}
-          className="flex w-full items-center justify-center gap-2 border-t border-slate-100 bg-emerald-50/60 px-4 py-3 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-600 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600"
+          className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-slate-100 bg-slate-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100/70 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600"
         >
           View Top 10 <ArrowRight size={16} aria-hidden="true" />
         </button>
@@ -368,11 +342,6 @@ export default function Home() {
   );
 
   const totals = useMemo(() => getAttemptStats(attempts), [attempts]);
-  const totalTopics = summaries.reduce(
-    (count, subject) => count + subject.topicCount,
-    0
-  );
-  const overallAccuracy = getAccuracy(totals);
   const statsUnavailable = loadingStats || statsError;
 
   const openSubject = (subjectId) => navigate(`/subject/${subjectId}`);
@@ -382,11 +351,10 @@ export default function Home() {
     navigate(`/leaderboard/${user.userId}`, { state: { profile: user } });
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+    <main className="mx-auto w-full max-w-7xl px-4 pb-10 pt-6 text-slate-700 sm:px-6 sm:pt-8 lg:px-8">
       <Hero
         firstName={firstName}
         totals={totals}
-        overallAccuracy={overallAccuracy}
         statsUnavailable={statsUnavailable}
         onStartPractice={() => openSubject("reasoning")}
         onOpenStatistics={openStatistics}
@@ -404,49 +372,12 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setReloadKey((key) => key + 1)}
-            className="inline-flex items-center gap-2 font-semibold underline underline-offset-4 hover:text-amber-700"
+            className="inline-flex min-h-10 items-center gap-2 font-semibold underline underline-offset-4 hover:text-amber-700"
           >
             <RefreshCw size={15} aria-hidden="true" /> Retry
           </button>
         </div>
       )}
-
-      {/* Live Metrics */}
-      <section
-        className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4"
-        aria-label="Your preparation statistics"
-      >
-        <StatCard
-          icon={BarChart3}
-          label="Practice sessions"
-          value={statsUnavailable ? "—" : formatNumber(totals.sessions)}
-          footnote="Tests taken"
-        />
-        <StatCard
-          icon={CheckCircle2}
-          label="Questions attempted"
-          value={statsUnavailable ? "—" : formatNumber(totals.attempted)}
-          footnote="All subjects"
-        />
-        <StatCard
-          icon={Target}
-          label="Overall accuracy"
-          value={
-            statsUnavailable
-              ? "—"
-              : overallAccuracy === null
-                ? "—"
-                : `${overallAccuracy}%`
-          }
-          footnote="Graded answers"
-        />
-        <StatCard
-          icon={BookOpen}
-          label="Available topics"
-          value={formatNumber(totalTopics)}
-          footnote="Your curriculum"
-        />
-      </section>
 
       {/* Leaderboard */}
       <HomeLeaderboard
@@ -458,26 +389,22 @@ export default function Home() {
       {/* Subject Cards */}
       <section
         id="subjects"
-        className="scroll-mt-24 pt-12 sm:pt-14"
+        className="scroll-mt-24 pt-10 sm:pt-12"
         aria-labelledby="subject-title"
       >
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[11px] font-extrabold tracking-[0.17em] text-emerald-600">
-              YOUR LEARNING PATH
-            </p>
             <h2
               id="subject-title"
-              className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[30px]"
+              className="text-xl font-bold tracking-tight text-slate-800 sm:text-2xl"
             >
               Choose your practice subject
-              <span className="text-emerald-600">.</span>
             </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-1.5 text-sm leading-6 text-slate-500">
               Focused question practice for your bank exam preparation.
             </p>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs">
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-xs font-medium text-slate-600">
             <span
               className="size-2 rounded-full bg-emerald-500"
               aria-hidden="true"
@@ -486,7 +413,7 @@ export default function Home() {
           </span>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
           {summaries.map((subject) => (
             <SubjectCard
               key={subject.id}
@@ -499,14 +426,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Bottom Light CTA */}
-      <section className="mt-10 flex flex-col items-start gap-4 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      {/* Bottom CTA */}
+      <section className="mt-10 flex flex-col items-start gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-white text-emerald-600 shadow-2xs">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-white text-emerald-700">
             <GraduationCap size={24} aria-hidden="true" />
           </span>
           <div>
-            <h3 className="font-extrabold text-slate-900">
+            <h3 className="font-bold text-slate-800">
               Consistency makes the difference.
             </h3>
             <p className="mt-1 text-sm leading-6 text-slate-600">
@@ -518,7 +445,7 @@ export default function Home() {
         <button
           type="button"
           onClick={() => openSubject("reasoning")}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm font-bold text-emerald-700 shadow-2xs transition-colors hover:border-emerald-600 hover:bg-emerald-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100/70 motion-reduce:transition-none sm:w-auto ${focusRing}`}
         >
           Keep practicing <ArrowRight size={16} aria-hidden="true" />
         </button>

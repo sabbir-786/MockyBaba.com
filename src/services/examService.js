@@ -4,6 +4,7 @@ import {
   setDoc,
   getDoc,
   getDocs,
+  updateDoc,
   deleteDoc,
   query,
   where,
@@ -25,6 +26,32 @@ const sortNewestFirst = (items) =>
   [...items].sort(
     (a, b) => getTimestampMillis(b.submittedAt) - getTimestampMillis(a.submittedAt)
   );
+
+/* ------------------------------------------------------------------ */
+/* Accuracy                                                            */
+/* ------------------------------------------------------------------ */
+// Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
+export const calculateAccuracy = (correct, attempted) =>
+  attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+
+// Saved attempts (including old ones) get the same formula when they are read.
+// If a record has no counts, its stored accuracy is left unchanged.
+const toAttempt = (docSnap) => {
+  const data = { id: docSnap.id, ...docSnap.data() };
+  const { correctAnswers, attemptedQuestions } = data;
+
+  if (
+    typeof correctAnswers !== "number" ||
+    typeof attemptedQuestions !== "number"
+  ) {
+    return data;
+  }
+
+  return {
+    ...data,
+    accuracy: calculateAccuracy(correctAnswers, attemptedQuestions),
+  };
+};
 
 /* ------------------------------------------------------------------ */
 /* Build an attempt record from a finished practice session            */
@@ -59,8 +86,7 @@ export const buildAttemptFromSession = (userId, session) => {
     answerMap[q] = { userAnswer, correctAnswer, result };
   }
 
-  const graded = correct + wrong;
-  const accuracy = graded > 0 ? Math.round((correct / graded) * 100) : 0;
+  const accuracy = calculateAccuracy(correct, attempted);
 
   const timeLimitMins = Number(session.timeLimitMins) || 0;
   const timeTakenSeconds = Number(session.timeSpent) || 0;
@@ -164,7 +190,7 @@ export const deleteExamAttempt = async (attemptId) => {
 export const getExamAttempt = async (attemptId) => {
   if (!attemptId) return null;
   const snap = await getDoc(doc(db, COLLECTION, attemptId));
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  return snap.exists() ? toAttempt(snap) : null;
 };
 
 export const getUserExamHistory = async (userId) => {
@@ -174,9 +200,7 @@ export const getUserExamHistory = async (userId) => {
   const snapshot = await getDocs(q);
 
   return sortNewestFirst(
-    snapshot.docs
-      .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
-      .filter((item) => item.status === "completed")
+    snapshot.docs.map(toAttempt).filter((item) => item.status === "completed")
   );
 };
 
@@ -193,3 +217,10 @@ export const getLatestTopicAttempt = async (userId, topicId, examLevel) => {
     ) || null
   );
 };
+
+/* ------------------------------------------------------------------ */
+/* Update                                                              */
+/* ------------------------------------------------------------------ */
+export async function updateExamAttemptMeta(attemptId, { bookName, setName }) {
+  await updateDoc(doc(db, COLLECTION, attemptId), { bookName, setName });
+}
