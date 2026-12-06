@@ -94,14 +94,14 @@ function computeLastExam(attempts, chapterId, level = null) {
 
 function MetricTile({ icon: Icon, label, value, highlight = false }) {
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+    <div className="rounded-2xl border border-brand-navy/5 bg-brand-bg p-4">
       <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-        <Icon size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
+        <Icon size={15} className="shrink-0 text-brand-blue/60" aria-hidden="true" />
         <span>{label}</span>
       </div>
       <p
-        className={`mt-2 text-2xl font-extrabold tracking-tight ${
-          highlight ? "text-emerald-600" : "text-slate-900"
+        className={`mt-2 text-2xl font-extrabold tracking-tight tabular-nums ${
+          highlight ? "text-emerald-600" : "text-brand-navy"
         }`}
       >
         {value}
@@ -112,19 +112,23 @@ function MetricTile({ icon: Icon, label, value, highlight = false }) {
 
 function LoadingSkeleton() {
   return (
-    <div className="animate-pulse space-y-6" aria-busy="true" aria-label="Loading chapter overview">
-      <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200/80 bg-white p-2">
-        <div className="h-16 rounded-xl bg-slate-100" />
-        <div className="h-16 rounded-xl bg-slate-100" />
+    <div
+      className="animate-pulse space-y-6 motion-reduce:animate-none"
+      aria-busy="true"
+      aria-label="Loading chapter overview"
+    >
+      <div className="grid grid-cols-2 gap-3 rounded-2xl border border-brand-navy/10 bg-white p-2">
+        <div className="h-16 rounded-xl bg-brand-soft" />
+        <div className="h-16 rounded-xl bg-brand-soft" />
       </div>
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6">
-        <div className="h-5 w-28 rounded-full bg-slate-100" />
-        <div className="mt-3 h-7 w-64 rounded-lg bg-slate-100" />
+      <div className="rounded-3xl border border-brand-navy/10 bg-white p-6">
+        <div className="h-5 w-28 rounded-full bg-brand-soft" />
+        <div className="mt-3 h-7 w-64 rounded-lg bg-brand-soft" />
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="h-20 rounded-2xl bg-slate-100" />
-          <div className="h-20 rounded-2xl bg-slate-100" />
-          <div className="h-20 rounded-2xl bg-slate-100" />
-          <div className="h-20 rounded-2xl bg-slate-100" />
+          <div className="h-20 rounded-2xl bg-brand-soft" />
+          <div className="h-20 rounded-2xl bg-brand-soft" />
+          <div className="h-20 rounded-2xl bg-brand-soft" />
+          <div className="h-20 rounded-2xl bg-brand-soft" />
         </div>
       </div>
     </div>
@@ -255,27 +259,27 @@ export default function ChapterDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+    <div className="flex min-h-screen w-full flex-col bg-brand-bg font-sans text-brand-navy antialiased">
       {/* Sticky Light Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-brand-navy/10 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75">
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 2xl:px-12">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <button
               type="button"
               onClick={() => navigate(`/subject/${subjectId}`)}
               aria-label={`Back to ${subjectName}`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 sm:text-sm"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-brand-navy/10 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-brand-blue/30 hover:bg-brand-soft hover:text-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none sm:text-sm"
             >
               <ArrowLeft size={16} aria-hidden="true" />
               <span className="hidden sm:inline">Back</span>
             </button>
 
             <div className="min-w-0">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold tracking-[0.14em] text-emerald-600">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold tracking-[0.14em] text-brand-blue">
                 <Layers size={12} aria-hidden="true" />
                 CHAPTER {chapterNum}
               </span>
-              <h1 className="truncate text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
+              <h1 className="truncate text-base font-extrabold tracking-tight text-brand-navy sm:text-lg">
                 {chapter?.name || "Loading chapter..."}
               </h1>
             </div>
@@ -284,7 +288,7 @@ export default function ChapterDashboard() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+      <main className="w-full min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8 2xl:px-12">
         {loadError && (
           <div
             role="alert"
@@ -304,12 +308,12 @@ export default function ChapterDashboard() {
         {loading ? (
           <LoadingSkeleton />
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-6 lg:space-y-8">
             {/* PRELIMS | MAINS Level Selector */}
             <div
               role="tablist"
               aria-label="Exam level"
-              className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-xs"
+              className="grid grid-cols-2 gap-2.5 rounded-2xl border border-brand-navy/10 bg-white p-2 shadow-sm shadow-brand-navy/5"
             >
               <button
                 type="button"
@@ -317,10 +321,10 @@ export default function ChapterDashboard() {
                 aria-selected={isPrelims}
                 disabled={!prelimsAvailable}
                 onClick={() => setActiveLevel("prelims")}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl border-2 px-4 py-3.5 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`flex flex-col items-center justify-center gap-1 rounded-xl border-2 px-4 py-3.5 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${
                   isPrelims
-                    ? "border-emerald-500 bg-emerald-50/70 text-emerald-900 shadow-2xs"
-                    : "border-transparent bg-transparent text-slate-700 hover:bg-slate-50"
+                    ? "border-brand-blue bg-brand-soft/80 text-brand-navy shadow-2xs"
+                    : "border-transparent bg-transparent text-slate-700 hover:bg-brand-bg"
                 }`}
               >
                 <span className="text-sm font-extrabold tracking-wide sm:text-base">
@@ -347,10 +351,10 @@ export default function ChapterDashboard() {
                 aria-selected={!isPrelims}
                 disabled={!mainsAvailable}
                 onClick={() => setActiveLevel("mains")}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl border-2 px-4 py-3.5 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`flex flex-col items-center justify-center gap-1 rounded-xl border-2 px-4 py-3.5 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${
                   !isPrelims
-                    ? "border-amber-500 bg-amber-50/70 text-amber-900 shadow-2xs"
-                    : "border-transparent bg-transparent text-slate-700 hover:bg-slate-50"
+                    ? "border-violet-500 bg-violet-50/80 text-violet-950 shadow-2xs"
+                    : "border-transparent bg-transparent text-slate-700 hover:bg-brand-bg"
                 }`}
               >
                 <span className="text-sm font-extrabold tracking-wide sm:text-base">
@@ -374,19 +378,19 @@ export default function ChapterDashboard() {
 
             {/* Active Level Performance Card */}
             {isCurrentLevelAvailable ? (
-              <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-7">
-                <div className="flex flex-wrap items-start justify-between gap-4">
+              <section className="rounded-3xl border border-brand-navy/10 bg-white p-5 shadow-sm shadow-brand-navy/5 sm:p-7">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <span
                       className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold tracking-[0.14em] ${
                         isPrelims
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          : "border-amber-200 bg-amber-50 text-amber-700"
+                          ? "border-brand-blue/20 bg-brand-soft text-brand-blue"
+                          : "border-violet-200 bg-violet-50 text-violet-700"
                       }`}
                     >
                       {activeLevel.toUpperCase()} LEVEL
                     </span>
-                    <h2 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                    <h2 className="mt-3 text-xl font-extrabold tracking-tight text-brand-navy sm:text-2xl">
                       {chapter?.name} — {isPrelims ? "Prelims" : "Mains"}
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
@@ -398,10 +402,10 @@ export default function ChapterDashboard() {
                   <button
                     type="button"
                     onClick={openTopicsPage}
-                    className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm sm:w-auto sm:shrink-0 font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none ${
                       isPrelims
-                        ? "bg-emerald-600 hover:bg-emerald-700 focus-visible:outline-emerald-600"
-                        : "bg-amber-600 hover:bg-amber-700 focus-visible:outline-amber-600"
+                        ? "bg-brand-blue shadow-brand-blue/20 hover:bg-brand-blue/90 focus-visible:outline-brand-blue"
+                        : "bg-violet-600 shadow-violet-600/20 hover:bg-violet-700 focus-visible:outline-violet-600"
                     }`}
                   >
                     <span>View All {currentTopics.length} Topics</span>
@@ -443,17 +447,17 @@ export default function ChapterDashboard() {
                 </div>
 
                 {/* Last Exam Score Strip */}
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-4 py-3.5">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-emerald-600">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-navy/5 bg-brand-bg px-4 py-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-brand-blue/15 bg-white text-brand-blue">
                       <Award size={18} aria-hidden="true" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">
                         Last Exam Score
                       </p>
                       {currentLastExam ? (
-                        <p className="truncate text-sm font-bold text-slate-900">
+                        <p className="truncate text-sm font-bold text-brand-navy">
                           {formatScoreValue(currentLastExam)}{" "}
                           <span className="font-medium text-slate-500">
                             · {currentLastExam.topicName || chapter?.name} ·{" "}
@@ -476,7 +480,7 @@ export default function ChapterDashboard() {
                           state: { attempt: currentLastExam },
                         })
                       }
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-brand-blue/20 bg-white px-3.5 py-2 text-xs font-semibold text-brand-blue shadow-2xs transition-colors hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
                     >
                       <span>View Details</span>
                       <ArrowRight size={14} aria-hidden="true" />
@@ -485,7 +489,7 @@ export default function ChapterDashboard() {
                 </div>
               </section>
             ) : (
-              <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-sm text-slate-500 shadow-xs">
+              <div className="rounded-3xl border border-brand-navy/10 bg-white p-10 text-center text-sm text-slate-500 shadow-sm shadow-brand-navy/5">
                 This chapter is not available for {activeLevel.toUpperCase()}.
               </div>
             )}
@@ -496,33 +500,33 @@ export default function ChapterDashboard() {
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <h3
                     id="topics-preview-heading"
-                    className="text-lg font-extrabold tracking-tight text-slate-900"
+                    className="text-lg font-extrabold tracking-tight text-brand-navy"
                   >
                     {isPrelims ? "Prelims" : "Mains"} Topics Preview
                   </h3>
                   <button
                     type="button"
                     onClick={openTopicsPage}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/50 hover:text-emerald-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-brand-blue/20 bg-white px-3.5 py-2 text-xs font-semibold text-brand-blue shadow-2xs transition-colors hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
                   >
                     Open Full Topic Dashboard
                     <ArrowRight size={14} aria-hidden="true" />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                   {currentTopics.map((topic, idx) => (
                     <button
                       key={topic.id}
                       type="button"
                       onClick={openTopicsPage}
-                      className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                      className="group flex items-center justify-between gap-3 rounded-2xl border border-brand-navy/10 bg-white p-4 text-left shadow-sm shadow-brand-navy/5 transition-all hover:-translate-y-0.5 hover:border-brand-blue/40 hover:shadow-md hover:shadow-brand-blue/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transform-none motion-reduce:transition-none"
                     >
                       <div className="min-w-0">
                         <p className="text-[11px] font-bold tracking-[0.14em] text-slate-400">
                           TOPIC {String(topic.order || idx + 1).padStart(2, "0")}
                         </p>
-                        <p className="mt-1 truncate text-sm font-bold text-slate-900 group-hover:text-emerald-800">
+                        <p className="mt-1 truncate text-sm font-bold text-brand-navy group-hover:text-brand-blue">
                           {topic.name}
                         </p>
                         <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
@@ -531,7 +535,7 @@ export default function ChapterDashboard() {
                         </p>
                       </div>
 
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition-colors group-hover:border-emerald-200 group-hover:bg-emerald-600 group-hover:text-white">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-brand-blue/15 bg-brand-soft text-brand-blue transition-colors group-hover:border-brand-blue group-hover:bg-brand-blue group-hover:text-white">
                         <ArrowRight size={16} aria-hidden="true" />
                       </span>
                     </button>

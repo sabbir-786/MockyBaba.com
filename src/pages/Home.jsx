@@ -64,7 +64,7 @@ const SUBJECTS = [
 ];
 
 const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
 
 function getCurriculumCounts(subjectId) {
   const chapters = DEFAULT_CHAPTERS?.[subjectId] || [];
@@ -97,7 +97,7 @@ function Avatar({ src }) {
 
   if (!src || failedSrc === src) {
     return (
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-500">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-brand-blue/20 bg-brand-soft text-brand-blue">
         <User size={16} aria-hidden="true" />
       </span>
     );
@@ -109,7 +109,7 @@ function Avatar({ src }) {
       alt=""
       referrerPolicy="no-referrer"
       onError={() => setFailedSrc(src)}
-      className="size-9 shrink-0 rounded-full border border-slate-200 object-cover"
+      className="size-9 shrink-0 rounded-full border border-brand-navy/10 object-cover"
     />
   );
 }
@@ -149,7 +149,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         <div>
           <h2
             id="leaderboard-title"
-            className="text-xl font-bold tracking-tight text-slate-800 sm:text-2xl"
+            className="text-xl font-bold tracking-tight text-brand-navy sm:text-2xl"
           >
             Leaderboard
           </h2>
@@ -159,7 +159,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         </div>
 
         <div
-          className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white/70 p-1"
+          className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-brand-navy/10 bg-brand-bg p-1"
           role="group"
           aria-label="Sort leaderboard"
         >
@@ -171,8 +171,8 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
               onClick={() => setTab(item.value)}
               className={`min-h-10 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors motion-reduce:transition-none ${focusRing} ${
                 tab === item.value
-                  ? "bg-emerald-100/80 text-emerald-900"
-                  : "text-slate-600 hover:bg-slate-100"
+                  ? "bg-white text-brand-blue shadow-sm ring-1 ring-brand-blue/15"
+                  : "text-slate-600 hover:bg-brand-soft hover:text-brand-navy"
               }`}
             >
               {item.label}
@@ -181,7 +181,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/80">
+      <div className="overflow-hidden rounded-2xl border border-brand-navy/10 bg-white shadow-sm shadow-brand-navy/5">
         {loading ? (
           <p role="status" className="py-10 text-center text-sm text-slate-500">
             Loading leaderboard...
@@ -211,8 +211,8 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
                   <button
                     type="button"
                     onClick={() => onOpenUser(user)}
-                    className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${
-                      isMe ? "bg-emerald-50/60" : ""
+                    className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-brand-bg motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue ${
+                      isMe ? "bg-brand-soft/60" : ""
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-3">
@@ -229,11 +229,11 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
 
                       <span className="min-w-0">
                         <span className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-slate-800">
+                          <span className="truncate text-sm font-semibold text-brand-navy">
                             {user.displayName || "Student"}
                           </span>
                           {isMe && (
-                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-blue">
                               You
                             </span>
                           )}
@@ -245,7 +245,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
                     </span>
 
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-sm font-bold tabular-nums text-slate-800">
+                      <span className="text-sm font-bold tabular-nums text-brand-navy">
                         {tab === "totalMarks"
                           ? `${user.totalMarks ?? 0} pts`
                           : `${user.totalAttempted ?? 0} Qs`}
@@ -266,7 +266,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         <button
           type="button"
           onClick={onViewAll}
-          className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-slate-100 bg-slate-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100/70 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600"
+          className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-slate-100 bg-brand-bg px-4 py-3 text-sm font-semibold text-brand-blue transition-colors hover:bg-brand-soft motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue"
         >
           View Top 10 <ArrowRight size={16} aria-hidden="true" />
         </button>
@@ -393,7 +393,7 @@ export default function Home() {
             <div>
               <h2
                 id="subject-title"
-                className="text-xl font-bold tracking-tight text-slate-800 sm:text-2xl"
+                className="text-xl font-bold tracking-tight text-brand-navy sm:text-2xl"
               >
                 Choose your practice subject
               </h2>
@@ -401,9 +401,9 @@ export default function Home() {
                 Focused question practice for your bank exam preparation.
               </p>
             </div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-xs font-medium text-slate-600">
+            <span className="inline-flex items-center gap-2 rounded-full border border-brand-navy/10 bg-white px-4 py-2 text-xs font-medium text-slate-600">
               <span
-                className="size-2 rounded-full bg-emerald-500"
+                className="size-2 rounded-full bg-brand-blue"
                 aria-hidden="true"
               />
               3 practice modes
@@ -435,13 +435,13 @@ export default function Home() {
       </div>
 
       {/* Bottom CTA */}
-      <section className="flex flex-col items-start gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <section className="flex flex-col items-start gap-4 rounded-2xl border border-brand-blue/15 bg-brand-soft/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex items-start gap-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-white text-emerald-700">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-brand-blue/15 bg-white text-brand-blue">
             <GraduationCap size={22} aria-hidden="true" />
           </span>
           <div>
-            <h3 className="font-bold text-slate-800">
+            <h3 className="font-bold text-brand-navy">
               Consistency makes the difference.
             </h3>
             <p className="mt-1 text-sm leading-6 text-slate-600">
@@ -453,7 +453,7 @@ export default function Home() {
         <button
           type="button"
           onClick={() => openSubject("reasoning")}
-          className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100/70 motion-reduce:transition-none sm:w-auto ${focusRing}`}
+          className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-brand-blue/20 bg-white px-4 py-2.5 text-sm font-semibold text-brand-blue transition-colors hover:bg-brand-soft motion-reduce:transition-none sm:w-auto ${focusRing}`}
         >
           Keep practicing <ArrowRight size={16} aria-hidden="true" />
         </button>

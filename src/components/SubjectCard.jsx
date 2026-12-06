@@ -12,9 +12,9 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
   const showValue = (value) => (loading || failed ? "—" : formatNumber(value));
 
   return (
-    <article className="group flex h-full flex-col rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-md motion-reduce:transform-none sm:p-6">
+    <article className="group flex h-full flex-col rounded-3xl border border-brand-navy/10 bg-white p-5 shadow-sm shadow-brand-navy/5 transition-all duration-300 hover:-translate-y-1 hover:border-brand-blue/40 hover:shadow-md hover:shadow-brand-blue/10 motion-reduce:transform-none sm:p-6">
       <div className="flex items-center justify-between">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-blue transition-colors group-hover:bg-brand-blue group-hover:text-white">
           <Icon size={24} strokeWidth={1.9} aria-hidden="true" />
         </span>
         <span className="text-xs font-semibold tracking-[0.16em] text-slate-400">
@@ -23,10 +23,10 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
       </div>
 
       <div className="mt-6">
-        <p className="text-[10px] font-bold tracking-[0.19em] text-emerald-600">
+        <p className="text-[10px] font-bold tracking-[0.19em] text-brand-blue">
           {subject.label}
         </p>
-        <h3 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900">
+        <h3 className="mt-2 text-xl font-extrabold tracking-tight text-brand-navy">
           {subject.name}
         </h3>
         <p className="mt-2.5 min-h-16 text-sm leading-6 text-slate-600">
@@ -38,7 +38,7 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
         {subject.topics.map((topic) => (
           <span
             key={topic}
-            className="rounded-full border border-emerald-100 bg-emerald-50/60 px-3 py-1 text-[11px] font-medium text-emerald-800"
+            className="rounded-full border border-brand-blue/15 bg-brand-soft/70 px-3 py-1 text-[11px] font-medium text-brand-navy"
           >
             {topic}
           </span>
@@ -50,7 +50,7 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
           <p className="text-[11px] text-slate-500">
             {subject.id === "manual" ? "Practice mode" : "Chapters"}
           </p>
-          <p className="mt-1 text-lg font-extrabold text-slate-900">
+          <p className="mt-1 text-lg font-extrabold tabular-nums text-brand-navy">
             {subject.id === "manual" ? "Custom" : formatNumber(subject.chapters)}
           </p>
         </div>
@@ -58,7 +58,7 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
           <p className="text-[11px] text-slate-500">
             {subject.id === "manual" ? "Sessions" : "Total topics"}
           </p>
-          <p className="mt-1 text-lg font-extrabold text-slate-900">
+          <p className="mt-1 text-lg font-extrabold tabular-nums text-brand-navy">
             {subject.id === "manual"
               ? showValue(subject.sessions)
               : formatNumber(subject.topicCount)}
@@ -66,7 +66,7 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
         </div>
         <div>
           <p className="text-[11px] text-slate-500">Questions</p>
-          <p className="mt-1 text-lg font-extrabold text-slate-900">
+          <p className="mt-1 text-lg font-extrabold tabular-nums text-brand-navy">
             {showValue(subject.attempted)}
           </p>
         </div>
@@ -75,7 +75,7 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
       <div className="mt-6">
         <div className="mb-2 flex items-center justify-between gap-2 text-xs">
           <span className="font-medium text-slate-500">Answer accuracy</span>
-          <span className="font-bold text-emerald-700">
+          <span className="font-bold text-brand-blue">
             {loading || failed
               ? "—"
               : accuracy === null
@@ -84,7 +84,7 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
           </span>
         </div>
         <div
-          className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
+          className="h-2 w-full overflow-hidden rounded-full bg-brand-soft"
           role="progressbar"
           aria-valuenow={loading || failed ? 0 : accuracy ?? 0}
           aria-valuemin={0}
@@ -92,7 +92,7 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
           aria-label={`${subject.name} accuracy`}
         >
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+            className="h-full rounded-full bg-linear-to-r from-brand-blue to-violet-500 transition-all duration-500 motion-reduce:transition-none"
             style={{ width: `${loading || failed ? 0 : accuracy ?? 0}%` }}
           />
         </div>
@@ -101,7 +101,7 @@ export default function SubjectCard({ subject, loading, failed, onOpen }) {
       <button
         type="button"
         onClick={() => onOpen(subject.id)}
-        className="mt-6 flex w-full items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition-colors hover:border-emerald-600 hover:bg-emerald-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+        className="mt-6 flex w-full items-center justify-between rounded-xl border border-brand-blue/20 bg-brand-soft px-4 py-3 text-sm font-semibold text-brand-blue transition-colors hover:border-brand-blue hover:bg-brand-blue hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
       >
         <span>
           {subject.id === "manual" ? "Create a practice set" : "Start practicing"}

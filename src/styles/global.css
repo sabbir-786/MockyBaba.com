@@ -1,17 +1,16 @@
 @import "tailwindcss";
 
+/* ---------- Theme (matches the MockBaba logo) ---------- */
 @theme {
-  --color-royal-green: #073e31;
-  --color-royal-green-light: #0b5b45;
-  --color-soft-green: #e4f3e9;
-  --color-page-bg: #f7faf8;
+  --color-brand-navy: #0a1a6b;  /* headings, key text */
+  --color-brand-blue: #0a5cf0;  /* active states, icons, focus ring */
+  --color-brand-soft: #e8efff;  /* chips, hover backgrounds */
+  --color-brand-bg: #f6f8ff;    /* page background, subtle panels */
 }
 
-
-/* Put this at the TOP of your global CSS (index.css), and delete any old
-   #root { max-width; margin: 0 auto; padding; text-align: center } rules
-   (the Vite starter App.css has one). */
-
+/* ---------- Base layout ----------
+   Delete any old #root { max-width; margin: 0 auto; padding; text-align: center }
+   rules (the Vite starter App.css has one). */
 html,
 body,
 #root {
@@ -28,6 +27,10 @@ html {
 
 body {
   min-width: 0;
+  background-color: var(--color-brand-bg);
+  color: var(--color-brand-navy);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
@@ -37,6 +40,7 @@ body {
   min-height: 100dvh;
 }
 
+/* ---------- App shell ---------- */
 .app-container {
   display: flex;
   flex: 1 1 auto;
@@ -60,4 +64,10 @@ body {
 /* Routes render inside .app-main > Layout; let Layout's root grow */
 .app-main > * {
   flex: 1 1 auto;
+}
+
+/* ---------- Small polish ---------- */
+::selection {
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand-navy);
 }
