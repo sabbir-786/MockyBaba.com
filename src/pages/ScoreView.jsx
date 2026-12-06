@@ -2,11 +2,15 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
   Clock,
   Loader2,
+  MinusCircle,
   RotateCcw,
   Trash2,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { deleteExamAttempt, getExamAttempt } from "../services/examService";
@@ -91,15 +95,59 @@ const TONES = {
   emerald: "border-emerald-200 bg-emerald-50 text-emerald-800",
   amber: "border-amber-200 bg-amber-50 text-amber-800",
   rose: "border-rose-200 bg-rose-50 text-rose-800",
-  slate: "border-slate-200 bg-slate-50 text-slate-600",
+  slate: "border-brand-navy/10 bg-brand-bg text-slate-600",
 };
 
 const STATE_BADGE = {
-  right: { label: "Right", cls: "border-emerald-200 bg-emerald-50 text-emerald-700" },
-  wrong: { label: "Wrong", cls: "border-rose-200 bg-rose-50 text-rose-700" },
-  ungraded: { label: "Ungraded", cls: "border-amber-200 bg-amber-50 text-amber-700" },
-  skipped: { label: "Skipped", cls: "border-slate-200 bg-slate-50 text-slate-500" },
+  right: {
+    label: "Right",
+    cls: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    card: "border-emerald-200/90 bg-white",
+    icon: CheckCircle2,
+  },
+  wrong: {
+    label: "Wrong",
+    cls: "border-rose-200 bg-rose-50 text-rose-700",
+    card: "border-rose-200/90 bg-white",
+    icon: XCircle,
+  },
+  ungraded: {
+    label: "Ungraded",
+    cls: "border-amber-200 bg-amber-50 text-amber-700",
+    card: "border-amber-200/90 bg-white",
+    icon: AlertTriangle,
+  },
+  skipped: {
+    label: "Skipped",
+    cls: "border-brand-navy/10 bg-brand-bg text-slate-500",
+    card: "border-brand-navy/10 bg-white/60",
+    icon: MinusCircle,
+  },
 };
+
+function Modal({ titleId, title, message, icon: Icon, iconClass, children }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/40 px-4 backdrop-blur-md">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="w-full max-w-sm rounded-3xl border border-brand-navy/10 bg-white p-6 text-center shadow-xl shadow-brand-navy/10"
+      >
+        <div
+          className={`mx-auto flex size-12 items-center justify-center rounded-full ${iconClass}`}
+        >
+          <Icon size={22} aria-hidden="true" />
+        </div>
+        <h2 id={titleId} className="mt-3 text-lg font-extrabold text-brand-navy">
+          {title}
+        </h2>
+        <p className="mt-1.5 text-sm text-slate-500">{message}</p>
+        <div className="mt-5 flex flex-col gap-2.5">{children}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function ScoreView() {
   const { attemptId } = useParams();
@@ -118,14 +166,6 @@ export default function ScoreView() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  /**
-   * Go back to the exact page we came from.
-   * navigate(-1) pops the history entry, so the previous page comes back with
-   * its filters, open rows and scroll position (those are restored by
-   * usePersistedState / useScrollRestore on that page).
-   * If this page was opened directly (no history, e.g. pasted link or refresh
-   * in a new tab), fall back to the origin or Score Cards.
-   */
   const goBack = () => {
     if (location.key !== "default") navigate(-1);
     else navigate(from || "/scorecards", { replace: true });
@@ -167,9 +207,15 @@ export default function ScoreView() {
         const correctAnswer = data?.correctAnswer || null;
         let state = "skipped";
         if (userAnswer) {
-          if (data?.result === "right" || (correctAnswer && userAnswer === correctAnswer)) {
+          if (
+            data?.result === "right" ||
+            (correctAnswer && userAnswer === correctAnswer)
+          ) {
             state = "right";
-          } else if (data?.result === "wrong" || (correctAnswer && userAnswer !== correctAnswer)) {
+          } else if (
+            data?.result === "wrong" ||
+            (correctAnswer && userAnswer !== correctAnswer)
+          ) {
             state = "wrong";
           } else {
             state = "ungraded";
@@ -184,7 +230,6 @@ export default function ScoreView() {
     return questionRows.filter((r) => r.state === filter);
   }, [questionRows, filter]);
 
-  // Counted from the same rows the Skipped tab shows, so both always match
   const skippedCount = questionRows.filter((r) => r.state === "skipped").length;
 
   const handleReattempt = () => {
@@ -232,12 +277,11 @@ export default function ScoreView() {
         });
       }
 
-      // Return to where the user came from. That page reloads its list,
-      // so the deleted test is gone and filters / scroll are kept.
       goBack();
     } catch (err) {
       console.error("Failed to delete attempt:", err);
       setError("Score delete nahi hua. Internet ya Firestore rules check karo.");
+      setConfirmDelete(false);
       setDeleting(false);
     }
   };
@@ -247,17 +291,16 @@ export default function ScoreView() {
   const ungraded = attempt?.ungradedQuestions || 0;
   const attempted = Number(attempt?.attemptedQuestions) || correct + wrong;
   const total = attempt?.totalQuestions || 0;
-  // Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
-  // Calculated from the counts, so a stored (old) accuracy value is ignored
   const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : null;
   const secPerQ =
     attempted > 0 ? Math.round((attempt?.timeTakenSeconds || 0) / attempted) : null;
   const st = statusOf(accuracy, Math.max(attempted, MIN_GRADED));
   const bookLabel = getBookLabel(attempt);
   const setLabel = getSetLabel(attempt);
+  const isMains = String(attempt?.examLevel || "").toLowerCase() === "mains";
 
   return (
-    <main className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-slate-700 sm:px-6 lg:gap-5 lg:px-8 lg:py-5 2xl:px-12">
+    <main className="flex w-full min-w-0 flex-1 flex-col gap-5 bg-brand-bg px-4 pb-12 pt-4 font-sans text-brand-navy antialiased sm:px-6 lg:px-8 lg:pt-5 2xl:px-12">
       {/* Page Title & Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -265,16 +308,29 @@ export default function ScoreView() {
             type="button"
             onClick={goBack}
             aria-label={`Back to ${backLabel}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 sm:px-3 sm:text-sm"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-navy/10 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-brand-blue/30 hover:bg-brand-soft hover:text-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none sm:px-3 sm:text-sm"
           >
             <ArrowLeft size={16} aria-hidden="true" />
             <span className="hidden sm:inline">{backLabel}</span>
           </button>
 
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-              {attempt?.topicName || attempt?.chapterName || "Score Details"}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-lg font-extrabold tracking-tight text-brand-navy sm:text-xl">
+                {attempt?.topicName || attempt?.chapterName || "Score Details"}
+              </h1>
+              {attempt?.examLevel && (
+                <span
+                  className={`hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] sm:inline-flex ${
+                    isMains
+                      ? "border-violet-200 bg-violet-50 text-violet-700"
+                      : "border-brand-blue/20 bg-brand-soft text-brand-blue"
+                  }`}
+                >
+                  {isMains ? "MAINS" : "PRELIMS"}
+                </span>
+              )}
+            </div>
             {attempt && (
               <p className="flex items-center gap-1 truncate text-xs text-slate-500">
                 <Clock size={11} aria-hidden="true" />
@@ -290,43 +346,22 @@ export default function ScoreView() {
               type="button"
               onClick={handleReattempt}
               title="Reattempt (replaces this saved score)"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 shadow-2xs transition-colors hover:border-amber-300 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 shadow-2xs transition-colors hover:border-amber-300 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 motion-reduce:transition-none"
             >
               <RotateCcw size={14} aria-hidden="true" />
               <span>Reattempt</span>
             </button>
 
-            {confirmDelete ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={handleDelete}
-                  className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
-                >
-                  {deleting ? <Loader2 size={13} className="animate-spin" /> : "Confirm"}
-                </button>
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={() => setConfirmDelete(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                aria-label="Delete saved score"
-                title="Delete score"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
-              >
-                <Trash2 size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">Delete</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              aria-label="Delete saved score"
+              title="Delete score"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 motion-reduce:transition-none"
+            >
+              <Trash2 size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">Delete</span>
+            </button>
           </div>
         )}
       </div>
@@ -336,7 +371,7 @@ export default function ScoreView() {
           role="status"
           className="flex items-center justify-center gap-2 py-24 text-sm font-medium text-slate-500"
         >
-          <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+          <Loader2 size={18} className="animate-spin text-brand-blue" aria-hidden="true" />
           Loading score...
         </div>
       )}
@@ -352,156 +387,205 @@ export default function ScoreView() {
       )}
 
       {!loading && attempt && (
-        /* Laptop: summary on the left, question breakdown on the right */
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
-          {/* Summary Card */}
-          <section
-            className={`min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5 ${
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8 xl:gap-10">
+          {/* Left Column: Sticky Summary Panel */}
+          <aside
+            className={`w-full shrink-0 ${
               questionRows.length > 0
-                ? "lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4"
-                : "lg:col-span-12 xl:col-span-6"
+                ? "lg:sticky lg:top-24 lg:w-96 xl:w-[26rem]"
+                : "max-w-xl"
             }`}
           >
-            <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-              {attempt.subjectId && (
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-slate-700">
-                  {pretty(attempt.subjectId)}
-                </span>
-              )}
-              {attempt.examLevel && (
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-slate-700">
-                  {pretty(attempt.examLevel)}
-                </span>
-              )}
-              {bookLabel && (
-                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-indigo-800">
-                  Book: {bookLabel}
-                </span>
-              )}
-              {setLabel && (
-                <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-sky-800">
-                  Set: {setLabel}
-                </span>
-              )}
-              <span
-                className={`rounded-full border px-2.5 py-0.5 ${
-                  accuracy != null ? TONES[st.tone] : TONES.slate
-                }`}
-              >
-                {accuracy != null ? `${accuracy}% Accuracy` : "— Accuracy"}
-              </span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                <p className="text-xs font-semibold text-slate-500">Saved Score</p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
-                  {attempt.score != null ? attempt.score : `${correct}/${total}`}
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                <p className="text-xs font-semibold text-slate-500">Time Taken</p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
-                  {fmtDuration(attempt.timeTakenSeconds)}
-                </p>
-                {secPerQ != null && (
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {secPerQ}s/Q{attempt.overtimeSeconds > 0 ? " (overtime)" : ""}
-                  </p>
+            <section className="rounded-3xl border border-brand-navy/10 bg-white p-5 shadow-sm sm:p-6">
+              {/* Metadata Pills */}
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                {attempt.subjectId && (
+                  <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-2.5 py-0.5 text-brand-navy">
+                    {pretty(attempt.subjectId)}
+                  </span>
                 )}
+                {attempt.examLevel && (
+                  <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-2.5 py-0.5 text-brand-navy">
+                    {pretty(attempt.examLevel)}
+                  </span>
+                )}
+                {bookLabel && (
+                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-indigo-800">
+                    Book: {bookLabel}
+                  </span>
+                )}
+                {setLabel && (
+                  <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-sky-800">
+                    Set: {setLabel}
+                  </span>
+                )}
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 ${
+                    accuracy != null ? TONES[st.tone] : TONES.slate
+                  }`}
+                >
+                  {st.label}
+                </span>
               </div>
-            </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4">
-              <div className="rounded-xl border border-slate-200/80 p-2.5">
-                <p className="text-base font-extrabold tabular-nums text-slate-900">
-                  {attempted}/{total}
+              {/* Big Accuracy Highlight */}
+              <div className="mt-4 rounded-2xl border border-brand-blue/15 bg-brand-soft/60 px-4 py-5 text-center">
+                <span className="block text-[11px] font-bold tracking-[0.14em] text-brand-blue uppercase">
+                  Accuracy
+                </span>
+                <span className="mt-1 block text-5xl font-black tracking-tight text-brand-blue tabular-nums">
+                  {accuracy != null ? `${accuracy}%` : "—"}
+                </span>
+                <p className="mt-1 text-xs font-semibold text-brand-navy/70">
+                  {correct} correct out of {attempted} attempted
                 </p>
-                <p className="text-[11px] text-slate-500">Attempted</p>
               </div>
-              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-2.5">
-                <p className="text-base font-extrabold tabular-nums text-emerald-700">
-                  {correct}
-                </p>
-                <p className="text-[11px] text-emerald-700/80">Correct</p>
-              </div>
-              <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-2.5">
-                <p className="text-base font-extrabold tabular-nums text-rose-700">{wrong}</p>
-                <p className="text-[11px] text-rose-700/80">Wrong</p>
-              </div>
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-2.5">
-                <p className="text-base font-extrabold tabular-nums text-slate-600">
-                  {ungraded}
-                </p>
-                <p className="text-[11px] text-slate-500">Ungraded</p>
-              </div>
-            </div>
-          </section>
 
-          {/* Per-Question Breakdown Card */}
+              {/* Saved Score & Time Taken */}
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-brand-navy/10 bg-brand-bg p-3.5">
+                  <p className="text-xs font-semibold text-slate-500">Saved Score</p>
+                  <p className="mt-1 text-2xl font-extrabold tabular-nums text-brand-navy">
+                    {attempt.score != null ? attempt.score : `${correct}/${total}`}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-brand-navy/10 bg-brand-bg p-3.5">
+                  <p className="text-xs font-semibold text-slate-500">Time Taken</p>
+                  <p className="mt-1 text-2xl font-extrabold tabular-nums text-brand-navy">
+                    {fmtDuration(attempt.timeTakenSeconds)}
+                  </p>
+                  {secPerQ != null && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {secPerQ}s/Q{attempt.overtimeSeconds > 0 ? " (overtime)" : ""}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 4-Stat Grid */}
+              <div className="mt-3 grid grid-cols-2 gap-2.5 text-center sm:grid-cols-4 lg:grid-cols-2">
+                <div className="rounded-2xl border border-brand-navy/10 bg-brand-bg p-2.5">
+                  <p className="text-base font-extrabold tabular-nums text-brand-navy">
+                    {attempted}/{total}
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-500">Attempted</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-2.5">
+                  <p className="text-base font-extrabold tabular-nums text-emerald-700">
+                    {correct}
+                  </p>
+                  <p className="text-[11px] font-semibold text-emerald-700/80">Correct</p>
+                </div>
+                <div className="rounded-2xl border border-rose-200/80 bg-rose-50/60 p-2.5">
+                  <p className="text-base font-extrabold tabular-nums text-rose-700">
+                    {wrong}
+                  </p>
+                  <p className="text-[11px] font-semibold text-rose-700/80">Wrong</p>
+                </div>
+                <div className="rounded-2xl border border-brand-navy/10 bg-brand-bg p-2.5">
+                  <p className="text-base font-extrabold tabular-nums text-slate-600">
+                    {ungraded}
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-500">Ungraded</p>
+                </div>
+              </div>
+            </section>
+          </aside>
+
+          {/* Right Column: Vertical Sequential Question Breakdown */}
           {questionRows.length > 0 && (
-            <section className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5 lg:col-span-7 xl:col-span-8">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
-                  Question Breakdown
-                </h2>
-                <div className="flex flex-wrap gap-1.5">
+            <section className="min-w-0 flex-1" aria-labelledby="score-breakdown-heading">
+              {/* Sticky Breakdown Header */}
+              <div className="sticky top-[65px] z-30 -mx-1 mb-4 flex flex-col gap-3 bg-brand-bg/95 px-1 py-3 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2
+                    id="score-breakdown-heading"
+                    className="text-lg font-extrabold tracking-tight text-brand-navy"
+                  >
+                    Question Breakdown
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Showing {visibleRows.length} of {questionRows.length} questions
+                  </p>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Filter questions"
+                  className="flex flex-wrap gap-1.5"
+                >
                   {[
-                    { value: "all", label: `All (${questionRows.length})` },
-                    { value: "wrong", label: `Wrong (${wrong})` },
-                    { value: "right", label: `Right (${correct})` },
-                    { value: "skipped", label: `Skipped (${skippedCount})` },
-                  ].map((tab) => (
-                    <button
-                      key={tab.value}
-                      type="button"
-                      onClick={() => setFilter(tab.value)}
-                      className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
-                        filter === tab.value
-                          ? "border-emerald-600 bg-emerald-600 text-white"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+                    { value: "all", label: "All", count: questionRows.length },
+                    { value: "wrong", label: "Wrong", count: wrong },
+                    { value: "right", label: "Right", count: correct },
+                    { value: "skipped", label: "Skipped", count: skippedCount },
+                  ].map((tab) => {
+                    const active = filter === tab.value;
+                    return (
+                      <button
+                        key={tab.value}
+                        type="button"
+                        onClick={() => setFilter(tab.value)}
+                        className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none ${
+                          active
+                            ? "border-brand-blue bg-brand-blue text-white shadow-2xs"
+                            : "border-brand-navy/10 bg-white text-slate-600 hover:border-brand-blue/30 hover:bg-brand-soft hover:text-brand-blue"
+                        }`}
+                      >
+                        {tab.label}{" "}
+                        <span className={active ? "text-white/80" : "text-slate-400"}>
+                          ({tab.count})
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {visibleRows.length === 0 ? (
-                <p className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/50 py-6 text-center text-xs text-slate-500">
+                <div className="rounded-2xl border border-brand-navy/10 bg-white p-10 text-center text-sm text-slate-500 shadow-2xs">
                   No questions in this category.
-                </p>
+                </div>
               ) : (
-                <ul className="mt-4 grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+                <ul className="flex flex-col gap-2.5">
                   {visibleRows.map(({ q, userAnswer, correctAnswer, state }) => {
                     const badge = STATE_BADGE[state];
+                    const BadgeIcon = badge.icon;
                     return (
                       <li
                         key={q}
-                        className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200/80 px-3 py-2 text-xs sm:text-sm"
+                        className={`flex min-w-0 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs shadow-2xs sm:px-5 sm:py-3.5 sm:text-sm ${badge.card}`}
                       >
-                        <span className="w-10 shrink-0 font-extrabold tabular-nums text-slate-800">
-                          Q{q}
+                        <span className="w-12 shrink-0 font-extrabold tabular-nums text-brand-navy">
+                          Q{q}.
                         </span>
-                        <div className="flex flex-1 items-center gap-3 text-slate-600">
+                        <div className="flex flex-1 items-center gap-4 text-slate-600 sm:gap-6">
                           <span>
                             Yours:{" "}
-                            <strong className="font-bold text-slate-900">
+                            <strong
+                              className={`font-extrabold ${
+                                state === "wrong"
+                                  ? "text-rose-600"
+                                  : state === "right"
+                                    ? "text-emerald-600"
+                                    : "text-brand-navy"
+                              }`}
+                            >
                               {userAnswer || "--"}
                             </strong>
                           </span>
                           <span>
                             Actual:{" "}
-                            <strong className="font-bold text-emerald-700">
+                            <strong className="font-extrabold text-emerald-700">
                               {correctAnswer || "--"}
                             </strong>
                           </span>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
                         >
-                          {badge.label}
+                          <BadgeIcon size={12} aria-hidden="true" />
+                          <span>{badge.label}</span>
                         </span>
                       </li>
                     );
@@ -511,6 +595,42 @@ export default function ScoreView() {
             </section>
           )}
         </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {confirmDelete && (
+        <Modal
+          titleId="delete-score-title"
+          title="Score delete karna hai?"
+          message="Ye saved score permanently delete ho jayega aur aapke statistics aur leaderboard se bhi hat jayega."
+          icon={Trash2}
+          iconClass="bg-rose-100 text-rose-700"
+        >
+          <button
+            type="button"
+            autoFocus
+            disabled={deleting}
+            onClick={() => setConfirmDelete(false)}
+            className="cursor-pointer rounded-xl bg-brand-blue px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:opacity-50 motion-reduce:transition-none"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={handleDelete}
+            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:opacity-50 motion-reduce:transition-none"
+          >
+            {deleting ? (
+              <>
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                <span>Deleting...</span>
+              </>
+            ) : (
+              <span>Haan, delete karo</span>
+            )}
+          </button>
+        </Modal>
       )}
     </main>
   );

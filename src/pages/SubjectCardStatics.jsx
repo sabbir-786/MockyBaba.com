@@ -5,6 +5,8 @@ import {
   Hash,
   Layers,
   RotateCcw,
+  Search,
+  X,
 } from "lucide-react";
 
 /*
@@ -34,10 +36,11 @@ import {
 
   Two parts:
     <SubjectCardStatics subjects onSelectSubject(id) />
-        the subject cards. Tapping one calls onSelectSubject (open the subject page).
+        the subject cards (with a search box). Tapping one calls onSelectSubject.
     <ChapterCollapseList subject onSelectChapter onSelectTest onReattempt />
-        the subject page: chapters as collapsible cards, each opens its score cards.
-        onReattempt is optional: without it the small reattempt button is hidden.
+        the subject page: searchable chapters as collapsible cards, each opens its
+        score cards. onReattempt is optional: without it the small reattempt button
+        is hidden.
 */
 
 const WEAK_BELOW = 60;
@@ -50,22 +53,22 @@ const focusRing =
 const TONES = {
   emerald: {
     bar: "bg-emerald-500",
-    stroke: "stroke-emerald-500",
+    text: "text-emerald-700",
     chip: "border-emerald-200 bg-emerald-50 text-emerald-800",
   },
   amber: {
     bar: "bg-amber-500",
-    stroke: "stroke-amber-500",
+    text: "text-amber-700",
     chip: "border-amber-200 bg-amber-50 text-amber-800",
   },
   rose: {
     bar: "bg-rose-500",
-    stroke: "stroke-rose-500",
+    text: "text-rose-700",
     chip: "border-rose-200 bg-rose-50 text-rose-800",
   },
   slate: {
     bar: "bg-slate-300",
-    stroke: "stroke-slate-300",
+    text: "text-slate-500",
     chip: "border-slate-200 bg-slate-50 text-slate-600",
   },
 };
@@ -111,14 +114,11 @@ const themeFor = (name = "", index = 0) => {
 
 // Remembers what was open, so coming Back from a test's details page shows the
 // same subject and chapters again (module level = survives the page unmounting).
-let remembered = { subjectId: null, openIds: [] };
+let remembered = { subjectId: null, openIds: [], query: "" };
 
 /* ---------- helpers ---------- */
 
 const trim1 = (n) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(1));
-
-const clampPct = (n) =>
-  n == null || Number.isNaN(n) ? 0 : Math.max(0, Math.min(100, n));
 
 const toneOfAccuracy = (accuracy) => {
   if (accuracy == null) return "slate";
@@ -187,55 +187,6 @@ function Chip({ tone, children }) {
   );
 }
 
-function Ring({ value, size = 96, thickness = 8, tone, label, children }) {
-  const pct = clampPct(value);
-  const r = (size - thickness) / 2;
-  const c = 2 * Math.PI * r;
-
-  return (
-    <div
-      className="relative shrink-0"
-      style={{ width: size, height: size }}
-      role="progressbar"
-      aria-label={label}
-      aria-valuenow={value == null ? 0 : pct}
-      aria-valuemin={0}
-      aria-valuemax={100}
-    >
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        className="-rotate-90"
-        aria-hidden="true"
-      >
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          strokeWidth={thickness}
-          className="stroke-slate-200/80"
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          strokeWidth={thickness}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - pct / 100)}
-          className={`${TONES[tone].stroke} transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none`}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function Stat({ label, value, valueClass }) {
   return (
     <div className="min-w-0 rounded-xl border border-slate-100 bg-white/80 px-2 py-2 text-center">
@@ -251,15 +202,35 @@ function Stat({ label, value, valueClass }) {
   );
 }
 
-function PillButton({ onClick, children }) {
+function SearchBox({ value, onChange, placeholder }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 motion-reduce:transition-none ${focusRing}`}
-    >
-      {children}
-    </button>
+    <div className="relative w-full sm:w-64">
+      <Search
+        size={14}
+        aria-hidden="true"
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+      />
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        autoComplete="off"
+        enterKeyHint="search"
+        className={`h-9 w-full rounded-full border border-slate-200 bg-white pl-8 pr-8 text-xs font-medium text-slate-800 placeholder:text-slate-400 hover:border-slate-300 focus:border-emerald-400 ${focusRing}`}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Clear search"
+          className={`absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 ${focusRing}`}
+        >
+          <X size={13} aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -321,21 +292,13 @@ function SubjectCard({ subject, index, onOpen }) {
         </div>
       </div>
 
-      <div className="mt-4 flex justify-center">
-        <Ring
-          value={subject.accuracy}
-          size={112}
-          thickness={10}
-          tone={st.tone}
-          label={`${subject.name} accuracy`}
+      <div className="mt-4">
+        <p
+          className={`text-4xl font-extrabold tabular-nums leading-none ${TONES[st.tone].text}`}
         >
-          <span className="text-2xl font-extrabold tabular-nums text-slate-900">
-            {subject.accuracy == null ? "--" : `${subject.accuracy}%`}
-          </span>
-          <span className="text-[11px] font-medium text-slate-500">
-            accuracy
-          </span>
-        </Ring>
+          {subject.accuracy == null ? "--" : `${subject.accuracy}%`}
+        </p>
+        <p className="mt-1 text-xs font-medium text-slate-500">accuracy</p>
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-2">
@@ -387,27 +350,51 @@ function SubjectCard({ subject, index, onOpen }) {
 }
 
 export default function SubjectCardStatics({ subjects = [], onSelectSubject }) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  // Keep each subject's original index so its colour does not change while searching
+  const shown = subjects
+    .map((subject, index) => ({ subject, index }))
+    .filter(({ subject }) => !q || subject.name?.toLowerCase().includes(q));
+
   return (
     <section className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
-      <div>
-        <h2 className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
-          Subjects
-        </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Lowest accuracy first. Tap a subject to open its chapters.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
+            Subjects
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Lowest accuracy first. Tap a subject to open its chapters.
+          </p>
+        </div>
+        {subjects.length > 1 && (
+          <SearchBox
+            value={query}
+            onChange={setQuery}
+            placeholder="Search subjects"
+          />
+        )}
       </div>
 
-      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
-        {subjects.map((subject, i) => (
-          <SubjectCard
-            key={subject.id}
-            subject={subject}
-            index={i}
-            onOpen={() => onSelectSubject?.(subject.id)}
-          />
-        ))}
-      </div>
+      {shown.length === 0 ? (
+        <p className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+          {subjects.length === 0
+            ? "No subjects yet."
+            : `No subject matches "${query.trim()}".`}
+        </p>
+      ) : (
+        <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
+          {shown.map(({ subject, index }) => (
+            <SubjectCard
+              key={subject.id}
+              subject={subject}
+              index={index}
+              onOpen={() => onSelectSubject?.(subject.id)}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -450,18 +437,6 @@ function ChapterCard({
         aria-controls={open ? panelId : undefined}
         className={`group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3 text-left transition-colors hover:bg-emerald-50/30 motion-reduce:transition-none sm:gap-4 sm:p-4 ${focusRing}`}
       >
-        <Ring
-          value={chapter.accuracy}
-          size={76}
-          thickness={8}
-          tone={st.tone}
-          label={`${chapter.name} accuracy`}
-        >
-          <span className="text-base font-extrabold tabular-nums text-slate-900">
-            {chapter.accuracy == null ? "--" : `${chapter.accuracy}%`}
-          </span>
-        </Ring>
-
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-sm font-extrabold text-slate-900 sm:text-base">
@@ -474,19 +449,20 @@ function ChapterCard({
           </div>
         </div>
 
-        <span className="flex shrink-0 items-center gap-2">
-          <span className="hidden text-xs font-bold text-emerald-700 sm:inline">
-            {open ? "Collapse" : "Expand"}
-          </span>
-          <span className="flex size-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 group-hover:border-emerald-300 group-hover:text-emerald-700">
-            <ChevronDown
-              size={16}
-              aria-hidden="true"
-              className={`transition-transform motion-reduce:transition-none ${
-                open ? "rotate-180" : ""
-              }`}
-            />
-          </span>
+        <span
+          className={`shrink-0 text-xl font-extrabold tabular-nums sm:text-2xl ${TONES[st.tone].text}`}
+        >
+          {chapter.accuracy == null ? "--" : `${chapter.accuracy}%`}
+        </span>
+
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 group-hover:border-emerald-300 group-hover:text-emerald-700">
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className={`transition-transform motion-reduce:transition-none ${
+              open ? "rotate-180" : ""
+            }`}
+          />
         </span>
       </button>
 
@@ -541,32 +517,48 @@ export function ChapterCollapseList({
   onSelectTest,
   onReattempt,
 }) {
+  const restored = remembered.subjectId === subject.id;
+  const [openIds, setOpenIds] = useState(
+    () => new Set(restored ? remembered.openIds : []),
+  );
+  const [query, setQuery] = useState(restored ? remembered.query : "");
+
+  // Keep the open chapters and the search text for when the person comes Back
+  const remember = (patch) => {
+    const base =
+      remembered.subjectId === subject.id
+        ? remembered
+        : { openIds: [], query: "" };
+    remembered = { ...base, subjectId: subject.id, ...patch };
+  };
+
   // Lowest accuracy first; chapters without data go last.
-  const chapters = [...(subject.chapters ?? [])].sort(
+  const sorted = [...(subject.chapters ?? [])].sort(
     (a, b) => (a.accuracy ?? 101) - (b.accuracy ?? 101),
   );
-  const [openIds, setOpenIds] = useState(
-    () => new Set(remembered.subjectId === subject.id ? remembered.openIds : []),
-  );
-  const allOpen =
-    chapters.length > 0 && chapters.every((c) => openIds.has(c.id));
-
-  const commit = (next) => {
-    setOpenIds(next);
-    remembered = { subjectId: subject.id, openIds: [...next] };
-  };
+  const q = query.trim().toLowerCase();
+  const chapters = q
+    ? sorted.filter(
+        (c) =>
+          c.name?.toLowerCase().includes(q) ||
+          (c.topics ?? []).some((t) => t.name?.toLowerCase().includes(q)),
+      )
+    : sorted;
 
   const toggle = (id) => {
     const next = new Set(openIds);
     const wasOpen = next.has(id);
     if (wasOpen) next.delete(id);
     else next.add(id);
-    commit(next);
+    setOpenIds(next);
+    remember({ openIds: [...next] });
     if (!wasOpen) onSelectChapter?.(subject.id, id);
   };
 
-  const toggleAll = () =>
-    commit(allOpen ? new Set() : new Set(chapters.map((c) => c.id)));
+  const search = (value) => {
+    setQuery(value);
+    remember({ query: value });
+  };
 
   return (
     <section className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
@@ -579,17 +571,23 @@ export function ChapterCollapseList({
             Lowest accuracy first. Tap a chapter to show all its score cards.
           </p>
         </div>
-        {chapters.length > 1 && (
-          <PillButton onClick={toggleAll}>
-            {allOpen ? "Collapse all" : "Expand all"}
-          </PillButton>
+        {sorted.length > 0 && (
+          <SearchBox
+            value={query}
+            onChange={search}
+            placeholder="Search chapters or topics"
+          />
         )}
       </div>
 
-      {chapters.length === 0 ? (
+      {sorted.length === 0 ? (
         <p className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
           No chapters yet. Finish a set in this subject and it will show up
           here.
+        </p>
+      ) : chapters.length === 0 ? (
+        <p className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+          {`No chapter or topic matches "${query.trim()}".`}
         </p>
       ) : (
         <div className="mt-4 flex flex-col gap-3">
