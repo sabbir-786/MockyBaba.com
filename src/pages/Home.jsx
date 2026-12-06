@@ -144,8 +144,8 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
   }, [tab, currentUserId, retryKey]);
 
   return (
-    <section className="pt-10 sm:pt-12" aria-labelledby="leaderboard-title">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <section className="flex min-w-0 flex-col" aria-labelledby="leaderboard-title">
+      <div className="mb-4 flex flex-col gap-3">
         <div>
           <h2
             id="leaderboard-title"
@@ -159,7 +159,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         </div>
 
         <div
-          className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white/70 p-1 sm:w-auto"
+          className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white/70 p-1"
           role="group"
           aria-label="Sort leaderboard"
         >
@@ -211,7 +211,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
                   <button
                     type="button"
                     onClick={() => onOpenUser(user)}
-                    className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 sm:px-5 ${
+                    className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600 ${
                       isMe ? "bg-emerald-50/60" : ""
                     }`}
                   >
@@ -351,7 +351,8 @@ export default function Home() {
     navigate(`/leaderboard/${user.userId}`, { state: { profile: user } });
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 pb-10 pt-6 text-slate-700 sm:px-6 sm:pt-8 lg:px-8">
+    // Full width, no max-w / mx-auto. flex-1 fills the height Layout gives us.
+    <main className="flex w-full min-w-0 flex-1 flex-col gap-5 px-4 py-4 text-slate-700 sm:px-6 lg:gap-6 lg:px-8 lg:py-5 2xl:px-12">
       <Hero
         firstName={firstName}
         totals={totals}
@@ -363,7 +364,7 @@ export default function Home() {
       {statsError && (
         <div
           role="alert"
-          className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
         >
           <span>
             Could not load your practice history. Your saved results have not
@@ -379,58 +380,65 @@ export default function Home() {
         </div>
       )}
 
-      {/* Leaderboard */}
-      <HomeLeaderboard
-        currentUserId={currentUser?.uid}
-        onViewAll={openLeaderboard}
-        onOpenUser={openLeaderboardUser}
-      />
-
-      {/* Subject Cards */}
-      <section
-        id="subjects"
-        className="scroll-mt-24 pt-10 sm:pt-12"
-        aria-labelledby="subject-title"
-      >
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2
-              id="subject-title"
-              className="text-xl font-bold tracking-tight text-slate-800 sm:text-2xl"
-            >
-              Choose your practice subject
-            </h2>
-            <p className="mt-1.5 text-sm leading-6 text-slate-500">
-              Focused question practice for your bank exam preparation.
-            </p>
+      {/* Main area: subjects on the left, leaderboard on the right (laptop+).
+          Stacks on tablet/mobile with subjects first. */}
+      <div className="grid min-w-0 flex-1 grid-cols-1 content-start gap-6 lg:grid-cols-12 lg:items-start">
+        {/* Subject Cards */}
+        <section
+          id="subjects"
+          className="min-w-0 scroll-mt-24 lg:col-span-8 xl:col-span-9"
+          aria-labelledby="subject-title"
+        >
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2
+                id="subject-title"
+                className="text-xl font-bold tracking-tight text-slate-800 sm:text-2xl"
+              >
+                Choose your practice subject
+              </h2>
+              <p className="mt-1.5 text-sm leading-6 text-slate-500">
+                Focused question practice for your bank exam preparation.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-xs font-medium text-slate-600">
+              <span
+                className="size-2 rounded-full bg-emerald-500"
+                aria-hidden="true"
+              />
+              3 practice modes
+            </span>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-xs font-medium text-slate-600">
-            <span
-              className="size-2 rounded-full bg-emerald-500"
-              aria-hidden="true"
-            />
-            3 practice modes
-          </span>
-        </div>
 
-        <div className="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {summaries.map((subject) => (
-            <SubjectCard
-              key={subject.id}
-              subject={subject}
-              loading={loadingStats}
-              failed={statsError}
-              onOpen={openSubject}
-            />
-          ))}
+          {/* auto-fit: 1 column on phones, 2-3 on laptops, never overflows */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-4">
+            {summaries.map((subject) => (
+              <SubjectCard
+                key={subject.id}
+                subject={subject}
+                loading={loadingStats}
+                failed={statsError}
+                onOpen={openSubject}
+              />
+            ))}
+          </div>
+        </section>
+
+        {/* Leaderboard */}
+        <div className="min-w-0 lg:col-span-4 xl:col-span-3">
+          <HomeLeaderboard
+            currentUserId={currentUser?.uid}
+            onViewAll={openLeaderboard}
+            onOpenUser={openLeaderboardUser}
+          />
         </div>
-      </section>
+      </div>
 
       {/* Bottom CTA */}
-      <section className="mt-10 flex flex-col items-start gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <section className="flex flex-col items-start gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-white text-emerald-700">
-            <GraduationCap size={24} aria-hidden="true" />
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-white text-emerald-700">
+            <GraduationCap size={22} aria-hidden="true" />
           </span>
           <div>
             <h3 className="font-bold text-slate-800">

@@ -16,6 +16,11 @@ const WEAK_BELOW = 60;
 const STRONG_FROM = 80;
 const MIN_GRADED = 5;
 
+const BACK_LABELS = {
+  "/statistics": "Statistics",
+  "/scorecards": "Score Cards",
+};
+
 const toMillis = (ts) => {
   if (!ts) return 0;
   if (typeof ts.toMillis === "function") return ts.toMillis();
@@ -102,12 +107,29 @@ export default function ScoreView() {
   const location = useLocation();
   const { currentUser } = useAuth();
 
+  // Where the user came from: "/statistics" or "/scorecards"
+  const from = location.state?.from;
+  const backLabel = BACK_LABELS[from] || "Score Cards";
+
   const [attempt, setAttempt] = useState(() => location.state?.attempt || null);
   const [loading, setLoading] = useState(!location.state?.attempt);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  /**
+   * Go back to the exact page we came from.
+   * navigate(-1) pops the history entry, so the previous page comes back with
+   * its filters, open rows and scroll position (those are restored by
+   * usePersistedState / useScrollRestore on that page).
+   * If this page was opened directly (no history, e.g. pasted link or refresh
+   * in a new tab), fall back to the origin or Score Cards.
+   */
+  const goBack = () => {
+    if (location.key !== "default") navigate(-1);
+    else navigate(from || "/scorecards", { replace: true });
+  };
 
   useEffect(() => {
     if (attempt?.id === attemptId) return;
@@ -210,7 +232,9 @@ export default function ScoreView() {
         });
       }
 
-      navigate("/scorecards", { replace: true });
+      // Return to where the user came from. That page reloads its list,
+      // so the deleted test is gone and filters / scroll are kept.
+      goBack();
     } catch (err) {
       console.error("Failed to delete attempt:", err);
       setError("Score delete nahi hua. Internet ya Firestore rules check karo.");
@@ -233,18 +257,18 @@ export default function ScoreView() {
   const setLabel = getSetLabel(attempt);
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
+    <main className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-slate-700 sm:px-6 lg:gap-5 lg:px-8 lg:py-5 2xl:px-12">
       {/* Page Title & Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate("/scorecards")}
-            aria-label="Back to Score Cards"
+            onClick={goBack}
+            aria-label={`Back to ${backLabel}`}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 sm:px-3 sm:text-sm"
           >
             <ArrowLeft size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">Score Cards</span>
+            <span className="hidden sm:inline">{backLabel}</span>
           </button>
 
           <div className="min-w-0">
@@ -328,9 +352,16 @@ export default function ScoreView() {
       )}
 
       {!loading && attempt && (
-        <>
+        /* Laptop: summary on the left, question breakdown on the right */
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
           {/* Summary Card */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
+          <section
+            className={`min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5 ${
+              questionRows.length > 0
+                ? "lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4"
+                : "lg:col-span-12 xl:col-span-6"
+            }`}
+          >
             <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
               {attempt.subjectId && (
                 <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-slate-700">
@@ -381,7 +412,7 @@ export default function ScoreView() {
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+            <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4">
               <div className="rounded-xl border border-slate-200/80 p-2.5">
                 <p className="text-base font-extrabold tabular-nums text-slate-900">
                   {attempted}/{total}
@@ -395,9 +426,7 @@ export default function ScoreView() {
                 <p className="text-[11px] text-emerald-700/80">Correct</p>
               </div>
               <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-2.5">
-                <p className="text-base font-extrabold tabular-nums text-rose-700">
-                  {wrong}
-                </p>
+                <p className="text-base font-extrabold tabular-nums text-rose-700">{wrong}</p>
                 <p className="text-[11px] text-rose-700/80">Wrong</p>
               </div>
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-2.5">
@@ -411,7 +440,7 @@ export default function ScoreView() {
 
           {/* Per-Question Breakdown Card */}
           {questionRows.length > 0 && (
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
+            <section className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5 lg:col-span-7 xl:col-span-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
                   Question Breakdown
@@ -444,18 +473,18 @@ export default function ScoreView() {
                   No questions in this category.
                 </p>
               ) : (
-                <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200/80">
+                <ul className="mt-4 grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
                   {visibleRows.map(({ q, userAnswer, correctAnswer, state }) => {
                     const badge = STATE_BADGE[state];
                     return (
                       <li
                         key={q}
-                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs sm:text-sm"
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200/80 px-3 py-2 text-xs sm:text-sm"
                       >
-                        <span className="w-12 shrink-0 font-extrabold tabular-nums text-slate-800">
+                        <span className="w-10 shrink-0 font-extrabold tabular-nums text-slate-800">
                           Q{q}
                         </span>
-                        <div className="flex flex-1 items-center gap-4 text-slate-600">
+                        <div className="flex flex-1 items-center gap-3 text-slate-600">
                           <span>
                             Yours:{" "}
                             <strong className="font-bold text-slate-900">
@@ -481,7 +510,7 @@ export default function ScoreView() {
               )}
             </section>
           )}
-        </>
+        </div>
       )}
     </main>
   );

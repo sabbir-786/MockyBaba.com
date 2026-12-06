@@ -5,10 +5,12 @@ import Footer from "./Footer";
 
 export default function Layout() {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900 antialiased">
+    <div className="flex min-h-screen min-h-dvh w-full flex-col bg-slate-50 font-sans text-slate-900 antialiased">
       <NavigationBar />
 
-      <div className="flex-1">
+      {/* flex-1 + min-w-0 lets the page fill all remaining height and
+          prevents wide children (tables) from forcing horizontal scroll */}
+      <div className="flex min-w-0 flex-1 flex-col">
         <Outlet />
       </div>
 

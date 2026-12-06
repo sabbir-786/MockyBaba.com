@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useNavigationType } from "react-router-dom";
 import {
   AlertCircle,
   BarChart3,
@@ -24,6 +24,8 @@ import {
   updateExamAttemptMeta,
 } from "../services/examService";
 import { syncUserLeaderboard } from "../services/leaderboardService";
+import usePersistedState from "../hooks/usePersistedState";
+import useScrollRestore from "../hooks/useScrollRestore";
 
 /* ------------------------------------------------------------------ */
 /* Constants & helpers                                                 */
@@ -328,7 +330,7 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
   };
 
   return (
-    <li className="rounded-2xl border border-slate-200 bg-white/90 p-4 sm:p-5">
+    <li className="min-w-0 rounded-2xl border border-slate-200 bg-white/90 p-4 sm:p-5">
       {/* Title + accuracy */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -375,7 +377,10 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
 
       {/* Book & set (view or edit) */}
       {editing ? (
-        <form onSubmit={handleSave} className="mt-3.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+        <form
+          onSubmit={handleSave}
+          className="mt-3.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+        >
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-medium text-slate-600">
               Book name
@@ -547,17 +552,24 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
 /* ------------------------------------------------------------------ */
 export default function ScoreCard() {
   const navigate = useNavigate();
+  const navType = useNavigationType();
   const { currentUser } = useAuth();
+
+  // Restore filters / search / scroll only when coming BACK to this page
+  const restore = navType === "POP";
+  const uid = currentUser?.uid || "anon";
 
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [dayFilter, setDayFilter] = useState("all");
-  const [customDate, setCustomDate] = useState("");
-  const [subject, setSubject] = useState("all");
-  const [level, setLevel] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [dayFilter, setDayFilter] = usePersistedState(`cards:${uid}:day`, "all", restore);
+  const [customDate, setCustomDate] = usePersistedState(`cards:${uid}:date`, "", restore);
+  const [subject, setSubject] = usePersistedState(`cards:${uid}:subject`, "all", restore);
+  const [level, setLevel] = usePersistedState(`cards:${uid}:level`, "all", restore);
+  const [searchTerm, setSearchTerm] = usePersistedState(`cards:${uid}:search`, "", restore);
+
+  useScrollRestore(`cards:${uid}:scroll`, !loading, restore);
 
   useEffect(() => {
     let cancelled = false;
@@ -634,8 +646,11 @@ export default function ScoreCard() {
     });
   };
 
+  // `from` tells the details page where its Back button should return to
   const handleView = (attempt) =>
-    navigate(`/statistics/${attempt.id}`, { state: { attempt } });
+    navigate(`/statistics/${attempt.id}`, {
+      state: { attempt, from: "/scorecards" },
+    });
 
   /* Filters */
   const subjectOptions = useMemo(() => {
@@ -721,7 +736,7 @@ export default function ScoreCard() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-16 pt-6 text-slate-700 sm:px-6 sm:pt-8">
+    <main className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-slate-700 sm:px-6 lg:gap-5 lg:px-8 lg:py-5 2xl:px-12">
       {/* Title bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -781,9 +796,10 @@ export default function ScoreCard() {
       )}
 
       {!loading && history.length > 0 && (
-        <>
-          {/* Search & filters */}
-          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white/80 p-4">
+        /* Laptop: filters in a left sidebar, results on the right. Stacks below lg. */
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
+          {/* Search & filters (sticky on laptop; adjust lg:top-20 to your navbar height) */}
+          <aside className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white/80 p-4 lg:sticky lg:top-20 lg:col-span-4 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto xl:col-span-3">
             <div className="relative">
               <Search
                 size={16}
@@ -794,7 +810,7 @@ export default function ScoreCard() {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by topic, chapter, book or set..."
+                placeholder="Search topic, chapter, book or set..."
                 aria-label="Search saved exams"
                 className={`${inputClass} pl-10 pr-10`}
               />
@@ -855,64 +871,67 @@ export default function ScoreCard() {
                 onChange={setLevel}
               />
             </FilterRow>
-          </div>
 
-          {/* Result summary */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
-            <span>
-              {filtered.length} of {history.length} {history.length === 1 ? "exam" : "exams"}
-              {filtered.length > 0 && (
-                <>
-                  , {overall.solved} questions solved
-                  {overall.accuracy != null && `, ${overall.accuracy}% accuracy`}
-                </>
-              )}
-            </span>
             {hasActiveFilter && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className={`rounded-md px-1 font-semibold text-emerald-700 hover:text-emerald-900 ${focusRing}`}
+                className={`min-h-10 w-full rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-slate-100 ${focusRing}`}
               >
                 Reset filters
               </button>
             )}
-          </div>
+          </aside>
 
-          {/* Day-wise groups */}
-          {filtered.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white/80 p-8 text-center">
-              <p className="text-sm text-slate-500">No saved exams match your filter.</p>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className={`mt-3 min-h-10 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 ${focusRing}`}
-              >
-                Reset filters
-              </button>
+          {/* Results */}
+          <div className="min-w-0 space-y-4 lg:col-span-8 xl:col-span-9">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
+              <span>
+                {filtered.length} of {history.length} {history.length === 1 ? "exam" : "exams"}
+                {filtered.length > 0 && (
+                  <>
+                    , {overall.solved} questions solved
+                    {overall.accuracy != null && `, ${overall.accuracy}% accuracy`}
+                  </>
+                )}
+              </span>
             </div>
-          ) : (
-            <div className="space-y-7">
-              {groups.map((group) => (
-                <section key={group.key} aria-label={`Exams on ${fmtFullDay(group.key)}`}>
-                  <DayHeader dayKeyValue={group.key} summary={group.summary} />
-                  <ul className="mt-3 space-y-3">
-                    {group.items.map((a) => (
-                      <AttemptCard
-                        key={a.id}
-                        attempt={a}
-                        onReattempt={handleReattempt}
-                        onView={handleView}
-                        onSaveMeta={handleSaveMeta}
-                        onDelete={handleDeleteAttempt}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          )}
-        </>
+
+            {filtered.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white/80 p-8 text-center">
+                <p className="text-sm text-slate-500">No saved exams match your filter.</p>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className={`mt-3 min-h-10 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 ${focusRing}`}
+                >
+                  Reset filters
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-7">
+                {groups.map((group) => (
+                  <section key={group.key} aria-label={`Exams on ${fmtFullDay(group.key)}`}>
+                    <DayHeader dayKeyValue={group.key} summary={group.summary} />
+                    {/* 1 column on phones, 2 on laptops, 3 on very wide screens */}
+                    <ul className="mt-3 grid grid-cols-1 items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                      {group.items.map((a) => (
+                        <AttemptCard
+                          key={a.id}
+                          attempt={a}
+                          onReattempt={handleReattempt}
+                          onView={handleView}
+                          onSaveMeta={handleSaveMeta}
+                          onDelete={handleDeleteAttempt}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </main>
   );
