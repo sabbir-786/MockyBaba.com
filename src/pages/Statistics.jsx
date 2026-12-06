@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate, useNavigationType } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   BarChart3,
   BookOpen,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   FileText,
   Hash,
@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getUserExamHistory } from "../services/examService";
-import usePersistedState from "../hooks/usePersistedState";
 import useScrollRestore from "../hooks/useScrollRestore";
 
 /* ------------------------------------------------------------------ */
@@ -26,12 +25,16 @@ import useScrollRestore from "../hooks/useScrollRestore";
 /* ------------------------------------------------------------------ */
 const WEAK_BELOW = 60; // accuracy % under this = weak
 const STRONG_FROM = 80; // accuracy % from this = strong
-const MIN_ATTEMPTED = 5; // topic needs this many attempted Qs before it is judged
+const MIN_ATTEMPTED = 5; // needs this many attempted Qs before it is judged
 const SLOW_SEC_PER_Q = 75; // sec/question above this = slow
 const TREND_POINTS = 10; // attempts shown in the trend chart
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
+
+// Keeps the last loaded history so coming Back shows content instantly
+// (no spinner, so the saved scroll position can be restored at once).
+let historyCache = { uid: null, data: null };
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -178,20 +181,68 @@ const TONES = {
   },
 };
 
+/** Subject > Chapter tree. Each chapter holds its topics and every saved test (latest first). */
+function buildTree(list) {
+  const subjects = new Map();
+
+  list.forEach((a) => {
+    const sId = a.subjectId || "unknown";
+    if (!subjects.has(sId)) {
+      subjects.set(sId, { id: sId, name: pretty(sId), list: [], chapters: new Map() });
+    }
+    const s = subjects.get(sId);
+    s.list.push(a);
+
+    const cKey = a.chapterId || a.chapterName || "other";
+    if (!s.chapters.has(cKey)) {
+      s.chapters.set(cKey, {
+        id: cKey,
+        name: a.chapterName || (a.chapterId ? pretty(a.chapterId) : "Other"),
+        list: [],
+        topics: new Map(),
+      });
+    }
+    const c = s.chapters.get(cKey);
+    c.list.push(a);
+
+    const tKey = a.topicId || a.topicName || "general";
+    if (!c.topics.has(tKey)) {
+      c.topics.set(tKey, {
+        key: `${cKey}/${tKey}`,
+        name: a.topicName || (a.topicId ? pretty(a.topicId) : "General practice"),
+        list: [],
+      });
+    }
+    c.topics.get(tKey).list.push(a);
+  });
+
+  return [...subjects.values()]
+    .map((s) => {
+      const chapters = [...s.chapters.values()]
+        .map((c) => {
+          const topics = [...c.topics.values()]
+            .map((t) => ({ ...t, ...aggregate(t.list) }))
+            .sort(byAccuracyAsc);
+          const tests = [...c.list].sort(byLatestFirst);
+          return { ...c, ...aggregate(c.list), topics, tests };
+        })
+        .sort(byAccuracyAsc);
+      return { id: s.id, name: s.name, list: s.list, ...aggregate(s.list), chapters };
+    })
+    .sort(byAccuracyAsc);
+}
+
 /* ------------------------------------------------------------------ */
 /* Small UI pieces                                                     */
 /* ------------------------------------------------------------------ */
-function Card({ title, subtitle, action, children }) {
+function Card({ title, subtitle, children }) {
   return (
     <section className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
-            {title}
-          </h2>
-          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
-        </div>
-        {action}
+      <div>
+        <h2 className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
+          {title}
+        </h2>
+        {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
       </div>
       <div className="mt-4">{children}</div>
     </section>
@@ -209,6 +260,17 @@ function StatTile({ icon: Icon, label, value, hint }) {
         {value}
       </p>
       {hint && <p className="mt-0.5 truncate text-xs text-slate-500">{hint}</p>}
+    </div>
+  );
+}
+
+function MiniStat({ label, value, valueClass = "text-slate-800" }) {
+  return (
+    <div className="min-w-0 rounded-xl bg-slate-50 px-2 py-2 text-center">
+      <p className="text-[11px] text-slate-500">{label}</p>
+      <p className={`mt-0.5 truncate text-sm font-semibold tabular-nums ${valueClass}`}>
+        {value}
+      </p>
     </div>
   );
 }
@@ -248,14 +310,14 @@ function AccuracyBar({ accuracy, tone }) {
       aria-valuemax={100}
     >
       <div
-        className={`h-full rounded-full transition-all duration-300 ${TONES[tone].bar}`}
+        className={`h-full rounded-full transition-all duration-300 motion-reduce:transition-none ${TONES[tone].bar}`}
         style={{ width: `${accuracy ?? 0}%` }}
       />
     </div>
   );
 }
 
-/** One-line numbers shown under every subject / chapter row. */
+/** One-line numbers shown under subject / chapter / topic rows. */
 function ScoreLine({ agg }) {
   return (
     <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500">
@@ -272,67 +334,53 @@ function ScoreLine({ agg }) {
         <strong className="font-semibold text-rose-700">{agg.wrong}</strong> wrong
       </span>
       <span>{agg.attempted} attempted</span>
-      <span>{agg.attempts} sets</span>
       {agg.secPerQ != null && <span>{agg.secPerQ}s per Q</span>}
     </p>
   );
 }
 
-/** Expandable row used for subject and chapter levels. */
-function GroupRow({ name, agg, expanded, onToggle, count, countLabel, size = "lg", children }) {
+/** A card that opens the next level (subject -> chapters, chapter -> tests). */
+function DrillCard({ name, agg, count, countLabel, onOpen }) {
   const st = statusOf(agg.accuracy, agg.attempted);
-  const isLg = size === "lg";
   return (
-    <div
-      className={
-        isLg
-          ? "rounded-xl border border-slate-200 bg-white p-3.5"
-          : "rounded-lg border border-slate-200/80 bg-slate-50/60 p-3"
-      }
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`group flex w-full min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/30 motion-reduce:transition-none ${focusRing}`}
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        className={`flex w-full items-start justify-between gap-3 text-left ${focusRing}`}
-      >
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className={`truncate font-bold ${isLg ? "text-sm" : "text-[13px]"}`}>{name}</p>
-            <span
-              className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TONES[st.tone].chip}`}
-            >
-              {st.label}
-            </span>
-          </div>
-          <div className="mt-2">
-            <AccuracyBar accuracy={agg.accuracy} tone={st.tone} />
-          </div>
-          <ScoreLine agg={agg} />
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className={`font-extrabold tabular-nums ${isLg ? "text-base" : "text-sm"}`}>
-            {agg.accuracy == null ? "--" : `${agg.accuracy}%`}
-          </span>
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-            {count} {countLabel}
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className={`transition-transform motion-reduce:transition-none ${
-                expanded ? "rotate-180" : ""
-              }`}
-            />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-extrabold text-slate-900 sm:text-base">{name}</p>
+          <span
+            className={`mt-1.5 inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TONES[st.tone].chip}`}
+          >
+            {st.label}
           </span>
         </div>
-      </button>
-      {expanded && <div className="mt-3 space-y-2.5">{children}</div>}
-    </div>
+        <span className="shrink-0 text-xl font-extrabold tabular-nums text-slate-900">
+          {agg.accuracy == null ? "--" : `${agg.accuracy}%`}
+        </span>
+      </div>
+
+      <div className="mt-3">
+        <AccuracyBar accuracy={agg.accuracy} tone={st.tone} />
+      </div>
+      <ScoreLine agg={agg} />
+
+      <span className="mt-3 inline-flex items-center gap-1 border-t border-slate-100 pt-3 text-xs font-bold text-emerald-700">
+        {count} {countLabel}
+        <ChevronRight
+          size={14}
+          aria-hidden="true"
+          className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+        />
+      </span>
+    </button>
   );
 }
 
-/** One saved test. Click opens the same page as Score Cards > View. */
-function TestRow({ attempt: a, onOpen }) {
+/** One saved test as a score card. Tap opens the same page as Score Cards > View. */
+function TestCard({ attempt: a, onOpen, onReattempt }) {
   const attempted = attemptedOf(a);
   const accuracy = calcAccuracy(a.correctAnswers || 0, attempted);
   const st = statusOf(accuracy, MIN_ATTEMPTED);
@@ -341,60 +389,84 @@ function TestRow({ attempt: a, onOpen }) {
   const ms = toMillis(a.submittedAt || a.startedAt);
 
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(a)}
-      title="Open score details"
-      className={`flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white p-3 text-left transition-colors hover:border-emerald-300 hover:bg-emerald-50/40 motion-reduce:transition-none ${focusRing}`}
-    >
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <p className="truncate text-[13px] font-bold text-slate-800">
-            {a.topicName || (a.topicId ? pretty(a.topicId) : "Practice set")}
-          </p>
-          {bookLabel && (
-            <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
-              <BookOpen size={10} className="shrink-0" aria-hidden="true" />
-              <span className="truncate">{bookLabel}</span>
-            </span>
-          )}
-          {setLabel && (
-            <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800">
-              <Hash size={10} className="shrink-0" aria-hidden="true" />
-              <span className="truncate">{setLabel}</span>
-            </span>
-          )}
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+      <button
+        type="button"
+        onClick={() => onOpen(a)}
+        title="Open score details"
+        className={`block w-full rounded-lg text-left ${focusRing}`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-extrabold text-slate-900">
+              {a.topicName || (a.topicId ? pretty(a.topicId) : "Practice set")}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">{fmtDateTime(ms)}</p>
+          </div>
+          <span
+            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-bold tabular-nums ${
+              accuracy != null ? TONES[st.tone].chip : TONES.slate.chip
+            }`}
+          >
+            {accuracy == null ? "--" : `${accuracy}%`}
+          </span>
         </div>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500">
-          <span>{fmtDateTime(ms)}</span>
-          <span>
-            Score:{" "}
-            <strong className="font-semibold text-slate-700">
-              {trim1(scoreOf(a))}/{a.totalQuestions || 0}
-            </strong>
-          </span>
-          <span>
-            <strong className="font-semibold text-emerald-700">{a.correctAnswers || 0}</strong>{" "}
-            right
-          </span>
-          <span>
-            <strong className="font-semibold text-rose-700">{a.wrongAnswers || 0}</strong> wrong
-          </span>
-          {a.timeTakenSeconds > 0 && <span>{fmtDuration(a.timeTakenSeconds)}</span>}
-        </p>
-      </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <span
-          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
-            accuracy != null ? TONES[st.tone].chip : TONES.slate.chip
-          }`}
-        >
-          {accuracy == null ? "--" : `${accuracy}%`}
+        <div className="mt-3">
+          <AccuracyBar accuracy={accuracy} tone={st.tone} />
+        </div>
+
+        {(bookLabel || setLabel) && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {bookLabel && (
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
+                <BookOpen size={11} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{bookLabel}</span>
+              </span>
+            )}
+            {setLabel && (
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-800">
+                <Hash size={11} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{setLabel}</span>
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="mt-3 grid grid-cols-4 gap-2">
+          <MiniStat
+            label="Score"
+            value={`${trim1(scoreOf(a))}/${a.totalQuestions || 0}`}
+          />
+          <MiniStat label="Right" value={a.correctAnswers || 0} valueClass="text-emerald-700" />
+          <MiniStat label="Wrong" value={a.wrongAnswers || 0} valueClass="text-rose-700" />
+          <MiniStat label="Time" value={fmtDuration(a.timeTakenSeconds)} />
+        </div>
+
+        <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+          View details
+          <ChevronRight size={14} aria-hidden="true" />
         </span>
-        <ChevronRight size={16} className="text-slate-400" aria-hidden="true" />
+      </button>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <p className="text-xs text-slate-500">
+          {a.startQuestion != null && a.endQuestion != null
+            ? `Q${a.startQuestion}–${a.endQuestion}`
+            : `${a.totalQuestions || 0} questions`}
+          {a.overtimeSeconds > 0 && <span className="ml-2 text-amber-700">Overtime</span>}
+        </p>
+        <button
+          type="button"
+          onClick={() => onReattempt(a)}
+          title="Reattempt (replaces this saved score)"
+          className={`inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:border-amber-300 hover:bg-amber-100 ${focusRing}`}
+        >
+          <RotateCcw size={13} aria-hidden="true" />
+          Reattempt
+        </button>
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -474,6 +546,91 @@ function BookSetList({ list, onReattempt }) {
   );
 }
 
+/** Weak topics with a diagnosis (concept gap vs careless) and per-set reattempt. */
+function WeakTopics({ topics, onReattempt, gridClass = "" }) {
+  if (topics.length === 0) {
+    return (
+      <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+        <CheckCircle2 size={16} aria-hidden="true" />
+        No weak topic found yet. Keep practising to get more data.
+      </p>
+    );
+  }
+  return (
+    <ul className={`grid gap-3 ${gridClass}`}>
+      {topics.map((t) => {
+        const slow = t.secPerQ != null && t.secPerQ > SLOW_SEC_PER_Q;
+        return (
+          <li
+            key={t.key}
+            className="min-w-0 rounded-xl border border-rose-200/80 bg-rose-50/30 p-3.5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">{t.name}</p>
+                {t.chapter && <p className="truncate text-xs text-slate-500">{t.chapter}</p>}
+              </div>
+              <span className="shrink-0 text-lg font-extrabold tabular-nums text-rose-700">
+                {t.accuracy}%
+              </span>
+            </div>
+            <div className="mt-2.5">
+              <AccuracyBar accuracy={t.accuracy} tone="rose" />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              <span>
+                {t.correct}/{t.attempted} correct
+              </span>
+              <span>{t.secPerQ}s per Q</span>
+              <span>{t.attempts} sets</span>
+              <span
+                className={`rounded-full border px-2 py-0.5 font-semibold ${
+                  slow ? TONES.amber.chip : TONES.rose.chip
+                }`}
+              >
+                {slow ? "Slow and inaccurate: concept gap" : "Fast but wrong: careless or trap"}
+              </span>
+            </div>
+            <BookSetList list={t.list} onReattempt={onReattempt} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Topic wise score list used on the chapter level. */
+function TopicBars({ topics }) {
+  return (
+    <ul className="space-y-3">
+      {topics.map((t) => {
+        const st = statusOf(t.accuracy, t.attempted);
+        return (
+          <li key={t.key} className="min-w-0">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <p className="truncate text-[13px] font-bold">{t.name}</p>
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TONES[st.tone].chip}`}
+                >
+                  {st.label}
+                </span>
+              </div>
+              <span className="shrink-0 text-sm font-extrabold tabular-nums">
+                {t.accuracy == null ? "--" : `${t.accuracy}%`}
+              </span>
+            </div>
+            <div className="mt-1.5">
+              <AccuracyBar accuracy={t.accuracy} tone={st.tone} />
+            </div>
+            <ScoreLine agg={t} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Accuracy per attempt, oldest -> newest. Plain SVG, no chart library. */
 function TrendChart({ attempts }) {
   const W = 320;
@@ -518,7 +675,6 @@ function TrendChart({ attempts }) {
         </g>
       ))}
 
-      {/* Weak line */}
       <line
         x1={padX}
         x2={W - padX}
@@ -606,48 +762,83 @@ function WeekBars({ attempts }) {
   );
 }
 
+function Breadcrumb({ items }) {
+  return (
+    <nav aria-label="Breadcrumb" className="mb-1 flex flex-wrap items-center gap-1 text-xs">
+      {items.map((item, i) => {
+        const last = i === items.length - 1;
+        return (
+          <React.Fragment key={`${item.label}-${i}`}>
+            {i > 0 && <ChevronRight size={12} className="text-slate-400" aria-hidden="true" />}
+            {last ? (
+              <span className="max-w-[14rem] truncate font-semibold text-slate-700" aria-current="page">
+                {item.label}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={item.onClick}
+                className={`max-w-[14rem] truncate rounded font-semibold text-emerald-700 hover:text-emerald-900 ${focusRing}`}
+              >
+                {item.label}
+              </button>
+            )}
+          </React.Fragment>
+        );
+      })}
+    </nav>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
+/**
+ * Page-in-page drill down, driven by the URL so Back always works:
+ *   /statistics                              Subjects      (level 0)
+ *   /statistics?subject=reasoning            Chapters      (level 1)
+ *   /statistics?subject=reasoning&chapter=X  Score cards   (level 2)
+ * Exam level (prelims / mains) rides along as &level=...
+ * Every level is its own history entry, and useScrollRestore remembers the
+ * scroll position of each one.
+ */
 export default function Statistics() {
   const navigate = useNavigate();
-  const navType = useNavigationType();
+  const location = useLocation();
+  const [params] = useSearchParams();
   const { currentUser } = useAuth();
+  const uid = currentUser?.uid;
 
-  // Restore filters / open rows / scroll only when coming BACK to this page
-  const restore = navType === "POP";
-  const uid = currentUser?.uid || "anon";
-
-  const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cached = uid && historyCache.uid === uid ? historyCache.data : null;
+  const [history, setHistory] = useState(cached || []);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
 
-  const [subject, setSubject] = usePersistedState(`stats:${uid}:subject`, "all", restore);
-  const [level, setLevel] = usePersistedState(`stats:${uid}:level`, "all", restore);
-  const [openRows, setOpenRows] = usePersistedState(`stats:${uid}:open`, [], restore);
+  useScrollRestore(!loading);
 
-  useScrollRestore(`stats:${uid}:scroll`, !loading, restore);
-
-  const openSet = useMemo(() => new Set(openRows), [openRows]);
-
-  const toggleRow = (key) =>
-    setOpenRows((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-    );
+  const level = params.get("level") || "all";
+  const subjectId = params.get("subject");
+  const chapterId = params.get("chapter");
+  const view = chapterId && subjectId ? 2 : subjectId ? 1 : 0;
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!currentUser?.uid) {
+      if (!uid) {
         setLoading(false);
         return;
       }
       try {
-        const data = await getUserExamHistory(currentUser.uid);
-        if (!cancelled) setHistory(Array.isArray(data) ? data : []);
+        const data = await getUserExamHistory(uid);
+        const list = Array.isArray(data) ? data : [];
+        historyCache = { uid, data: list };
+        if (!cancelled) {
+          setHistory(list);
+          setError("");
+        }
       } catch (err) {
         console.error("Failed to load statistics:", err);
-        if (!cancelled)
+        if (!cancelled && !historyCache.data)
           setError("Statistics load nahi hui. Internet ya Firestore rules check karo.");
       } finally {
         if (!cancelled) setLoading(false);
@@ -656,13 +847,39 @@ export default function Statistics() {
     return () => {
       cancelled = true;
     };
-  }, [currentUser?.uid]);
+  }, [uid]);
 
-  // Same page and same data as Score Cards > View. `from` drives the Back button.
-  const handleOpenTest = (attempt) =>
-    navigate(`/statistics/${attempt.id}`, {
-      state: { attempt, from: "/statistics" },
+  /* ----------------------------- navigation ----------------------------- */
+  const buildUrl = (next = {}) => {
+    const p = new URLSearchParams();
+    const lv = next.level ?? level;
+    if (lv !== "all") p.set("level", lv);
+    if (next.subject) p.set("subject", next.subject);
+    if (next.chapter) p.set("chapter", next.chapter);
+    const s = p.toString();
+    return s ? `/statistics?${s}` : "/statistics";
+  };
+
+  // Opening a deeper level pushes a history entry and marks it as an in-page drill
+  const go = (next) => navigate(buildUrl(next), { state: { drill: true } });
+
+  // In-page Back: pop history if we drilled in (keeps the exact scroll spot above),
+  // otherwise (direct link / refresh in a new tab) jump to the parent level.
+  const goUp = () => {
+    if (location.state?.drill) navigate(-1);
+    else
+      navigate(chapterId ? buildUrl({ subject: subjectId }) : buildUrl({}), { replace: true });
+  };
+
+  const changeLevel = (lv) =>
+    navigate(buildUrl({ level: lv, subject: subjectId, chapter: chapterId }), {
+      replace: true,
+      state: location.state,
     });
+
+  // Same page and same data as Score Cards > View. Back returns here (navigate(-1)).
+  const openTest = (attempt) =>
+    navigate(`/statistics/${attempt.id}`, { state: { attempt, from: "/statistics" } });
 
   const handleReattempt = (attempt) => {
     navigate("/practice/setup", {
@@ -695,95 +912,45 @@ export default function Statistics() {
     });
   };
 
-  const subjectOptions = useMemo(() => {
-    const ids = [...new Set(history.map((a) => a.subjectId).filter(Boolean))];
-    return [
-      { value: "all", label: "All subjects" },
-      ...ids.map((id) => ({ value: id, label: pretty(id) })),
-    ];
-  }, [history]);
-
-  const filtered = useMemo(
+  /* ------------------------------- data -------------------------------- */
+  const byLevel = useMemo(
     () =>
       history.filter(
-        (a) =>
-          (subject === "all" || a.subjectId === subject) &&
-          (level === "all" || (a.examLevel || "prelims").toLowerCase() === level)
+        (a) => level === "all" || (a.examLevel || "prelims").toLowerCase() === level
       ),
-    [history, subject, level]
+    [history, level]
   );
 
-  const overall = useMemo(() => aggregate(filtered), [filtered]);
+  const tree = useMemo(() => buildTree(byLevel), [byLevel]);
+
+  const subjectNode = subjectId ? tree.find((s) => s.id === subjectId) : null;
+  const chapterNode =
+    subjectNode && chapterId ? subjectNode.chapters.find((c) => c.id === chapterId) : null;
+
+  const notFound = (view >= 1 && !subjectNode) || (view === 2 && !chapterNode);
+
+  // Attempts in scope for the current level
+  const scoped = useMemo(() => {
+    if (view === 2) return chapterNode?.list || [];
+    if (view === 1) return subjectNode?.list || [];
+    return byLevel;
+  }, [view, chapterNode, subjectNode, byLevel]);
+
+  const overall = useMemo(() => aggregate(scoped), [scoped]);
 
   // Oldest -> newest, last N attempts with at least one attempted question
   const trend = useMemo(
     () =>
-      [...filtered]
+      [...scoped]
         .filter((a) => attemptedOf(a) > 0)
         .sort((a, b) => toMillis(a.submittedAt) - toMillis(b.submittedAt))
         .slice(-TREND_POINTS),
-    [filtered]
+    [scoped]
   );
-
-  /**
-   * Subject -> Chapter tree. Each chapter carries:
-   *  - its own aggregate (score, accuracy, speed)
-   *  - topics: compact per-topic accuracy
-   *  - tests: every saved test of that chapter, latest first
-   */
-  const subjectTree = useMemo(() => {
-    const subjects = new Map();
-
-    filtered.forEach((a) => {
-      const sId = a.subjectId || "unknown";
-      if (!subjects.has(sId)) {
-        subjects.set(sId, { id: sId, name: pretty(sId), list: [], chapters: new Map() });
-      }
-      const s = subjects.get(sId);
-      s.list.push(a);
-
-      const cKey = a.chapterId || a.chapterName || "other";
-      if (!s.chapters.has(cKey)) {
-        s.chapters.set(cKey, {
-          key: `${sId}/${cKey}`,
-          name: a.chapterName || (a.chapterId ? pretty(a.chapterId) : "Other"),
-          list: [],
-          topics: new Map(),
-        });
-      }
-      const c = s.chapters.get(cKey);
-      c.list.push(a);
-
-      const tKey = a.topicId || a.topicName || "general";
-      if (!c.topics.has(tKey)) {
-        c.topics.set(tKey, {
-          key: `${c.key}/${tKey}`,
-          name: a.topicName || (a.topicId ? pretty(a.topicId) : "General practice"),
-          list: [],
-        });
-      }
-      c.topics.get(tKey).list.push(a);
-    });
-
-    return [...subjects.values()]
-      .map((s) => {
-        const chapters = [...s.chapters.values()]
-          .map((c) => {
-            const topics = [...c.topics.values()]
-              .map((t) => ({ ...t, ...aggregate(t.list) }))
-              .sort(byAccuracyAsc);
-            const tests = [...c.list].sort(byLatestFirst);
-            return { ...c, ...aggregate(c.list), topics, tests };
-          })
-          .sort(byAccuracyAsc);
-        return { id: s.id, name: s.name, ...aggregate(s.list), chapters };
-      })
-      .sort(byAccuracyAsc);
-  }, [filtered]);
 
   const topicRows = useMemo(() => {
     const map = new Map();
-    filtered.forEach((a) => {
+    scoped.forEach((a) => {
       const key = a.topicId || a.topicName;
       if (!key) return;
       if (!map.has(key)) {
@@ -802,7 +969,7 @@ export default function Statistics() {
         return { ...t, ...agg, status: statusOf(agg.accuracy, agg.attempted) };
       })
       .filter((t) => t.attempted > 0);
-  }, [filtered]);
+  }, [scoped]);
 
   const weakTopics = useMemo(
     () =>
@@ -821,27 +988,55 @@ export default function Statistics() {
     [topicRows]
   );
 
-  const expandAll = () => {
-    const all = [];
-    subjectTree.forEach((s) => {
-      all.push(s.id);
-      s.chapters.forEach((c) => all.push(c.key));
-    });
-    setOpenRows(all);
-  };
+  /* ------------------------------ header ------------------------------- */
+  let title = "Statistics";
+  let subtitle = "Pick a subject, then a chapter, then open any test.";
+  const crumbs = [{ label: "Statistics", onClick: () => go({}) }];
 
-  const collapseAll = () => setOpenRows([]);
+  if (view >= 1 && subjectNode) {
+    title = subjectNode.name;
+    subtitle = `${subjectNode.chapters.length} ${
+      subjectNode.chapters.length === 1 ? "chapter" : "chapters"
+    }, ${subjectNode.list.length} saved ${subjectNode.list.length === 1 ? "test" : "tests"}`;
+    crumbs.push({
+      label: subjectNode.name,
+      onClick: () => go({ subject: subjectNode.id }),
+    });
+  }
+  if (view === 2 && chapterNode) {
+    title = chapterNode.name;
+    subtitle = `${subjectNode.name}, ${chapterNode.tests.length} saved ${
+      chapterNode.tests.length === 1 ? "test" : "tests"
+    }`;
+    crumbs.push({ label: chapterNode.name });
+  }
 
   /* ----------------------------- render ----------------------------- */
   return (
     <main className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-slate-700 sm:px-6 lg:gap-5 lg:px-8 lg:py-5 2xl:px-12">
-      {/* Page Title Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-            Statistics
-          </h1>
-          <p className="truncate text-xs text-slate-500">Accuracy, speed and weak topics</p>
+      {/* Title bar */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          {view > 0 && (
+            <button
+              type="button"
+              onClick={goUp}
+              aria-label={view === 2 ? "Back to chapters" : "Back to subjects"}
+              className={`mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 sm:px-3 sm:text-sm ${focusRing}`}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span className="hidden sm:inline">{view === 2 ? "Chapters" : "Subjects"}</span>
+            </button>
+          )}
+          <div className="min-w-0">
+            {view > 0 && !notFound && <Breadcrumb items={crumbs} />}
+            <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+              {notFound ? "Not found" : title}
+            </h1>
+            <p className="truncate text-xs text-slate-500">
+              {notFound ? "This item has no saved tests for the selected exam level." : subtitle}
+            </p>
+          </div>
         </div>
 
         <button
@@ -893,33 +1088,39 @@ export default function Statistics() {
 
       {!loading && history.length > 0 && (
         <>
-          {/* Filters: one row on laptop */}
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-2.5">
-            <Chips
-              label="Filter by subject"
-              options={subjectOptions}
-              value={subject}
-              onChange={setSubject}
-            />
-            <Chips
-              label="Filter by exam level"
-              options={[
-                { value: "all", label: "All levels" },
-                { value: "prelims", label: "Prelims" },
-                { value: "mains", label: "Mains" },
-              ]}
-              value={level}
-              onChange={setLevel}
-            />
-          </div>
+          {/* Exam level filter (kept in the URL, so it survives Back) */}
+          <Chips
+            label="Filter by exam level"
+            options={[
+              { value: "all", label: "All levels" },
+              { value: "prelims", label: "Prelims" },
+              { value: "mains", label: "Mains" },
+            ]}
+            value={level}
+            onChange={changeLevel}
+          />
 
-          {filtered.length === 0 ? (
+          {byLevel.length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
               No attempts match this filter.
             </p>
+          ) : notFound ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+              <p className="text-sm text-slate-500">
+                Nothing saved here for this exam level. It may have been deleted.
+              </p>
+              <button
+                type="button"
+                onClick={goUp}
+                className={`mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 ${focusRing}`}
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                Go back
+              </button>
+            </div>
           ) : (
             <>
-              {/* Summary tiles */}
+              {/* Summary tiles for whatever level we are on */}
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <StatTile
                   icon={Target}
@@ -947,142 +1148,98 @@ export default function Statistics() {
                 />
               </div>
 
-              {/* Two columns on laptop: lists left, charts right. Stacks below lg. */}
               <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
-                {/* LEFT: weak topics + subject/chapter/test tree */}
+                {/* ------------------------ LEFT: the level's main list ------------------------ */}
                 <div className="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
-                  <Card
-                    title="Weak topics"
-                    subtitle={`Below ${WEAK_BELOW}% accuracy with ${MIN_ATTEMPTED}+ attempted questions. Revise these first.`}
-                  >
-                    {weakTopics.length === 0 ? (
-                      <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
-                        <CheckCircle2 size={16} aria-hidden="true" />
-                        No weak topic found yet. Keep practising to get more data.
-                      </p>
-                    ) : (
-                      <ul className="grid gap-3 xl:grid-cols-2">
-                        {weakTopics.map((t) => {
-                          const slow = t.secPerQ != null && t.secPerQ > SLOW_SEC_PER_Q;
-                          return (
-                            <li
-                              key={t.key}
-                              className="min-w-0 rounded-xl border border-rose-200/80 bg-rose-50/30 p-3.5"
-                            >
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm font-bold">{t.name}</p>
-                                  {t.chapter && (
-                                    <p className="truncate text-xs text-slate-500">{t.chapter}</p>
-                                  )}
-                                </div>
-                                <span className="shrink-0 text-lg font-extrabold tabular-nums text-rose-700">
-                                  {t.accuracy}%
-                                </span>
-                              </div>
-                              <div className="mt-2.5">
-                                <AccuracyBar accuracy={t.accuracy} tone="rose" />
-                              </div>
-                              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                                <span>
-                                  {t.correct}/{t.attempted} correct
-                                </span>
-                                <span>{t.secPerQ}s per Q</span>
-                                <span>{t.attempts} sets</span>
-                                <span
-                                  className={`rounded-full border px-2 py-0.5 font-semibold ${
-                                    slow ? TONES.amber.chip : TONES.rose.chip
-                                  }`}
-                                >
-                                  {slow
-                                    ? "Slow and inaccurate: concept gap"
-                                    : "Fast but wrong: careless or trap"}
-                                </span>
-                              </div>
-                              <BookSetList list={t.list} onReattempt={handleReattempt} />
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </Card>
-
-                  <Card
-                    title="Subject, chapter and test wise score"
-                    subtitle="Lowest accuracy first. Open a subject, then a chapter, then tap any test to see its score details."
-                    action={
-                      <div className="flex shrink-0 items-center gap-3 text-xs font-bold text-emerald-700">
-                        <button type="button" onClick={expandAll} className="hover:text-emerald-800">
-                          Expand all
-                        </button>
-                        <button
-                          type="button"
-                          onClick={collapseAll}
-                          className="hover:text-emerald-800"
-                        >
-                          Collapse
-                        </button>
-                      </div>
-                    }
-                  >
-                    <div className="space-y-3">
-                      {subjectTree.map((s) => (
-                        <GroupRow
-                          key={s.id}
-                          name={s.name}
-                          agg={s}
-                          count={s.chapters.length}
-                          countLabel={s.chapters.length === 1 ? "chapter" : "chapters"}
-                          expanded={openSet.has(s.id)}
-                          onToggle={() => toggleRow(s.id)}
-                        >
-                          {s.chapters.map((c) => (
-                            <GroupRow
-                              key={c.key}
-                              size="sm"
-                              name={c.name}
-                              agg={c}
-                              count={c.tests.length}
-                              countLabel={c.tests.length === 1 ? "test" : "tests"}
-                              expanded={openSet.has(c.key)}
-                              onToggle={() => toggleRow(c.key)}
-                            >
-                              {/* Topic accuracy at a glance */}
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-[11px] font-semibold text-slate-500">
-                                  Topics:
-                                </span>
-                                {c.topics.map((t) => {
-                                  const st = statusOf(t.accuracy, t.attempted);
-                                  return (
-                                    <span
-                                      key={t.key}
-                                      className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TONES[st.tone].chip}`}
-                                    >
-                                      {t.name}: {t.accuracy == null ? "--" : `${t.accuracy}%`}
-                                    </span>
-                                  );
-                                })}
-                              </div>
-
-                              {/* Every saved test of this chapter */}
-                              <ul className="grid gap-2 xl:grid-cols-2">
-                                {c.tests.map((a) => (
-                                  <li key={a.id} className="min-w-0">
-                                    <TestRow attempt={a} onOpen={handleOpenTest} />
-                                  </li>
-                                ))}
-                              </ul>
-                            </GroupRow>
+                  {view === 0 && (
+                    <>
+                      <Card
+                        title="Subjects"
+                        subtitle="Lowest accuracy first. Tap a subject to see its chapters."
+                      >
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
+                          {tree.map((s) => (
+                            <DrillCard
+                              key={s.id}
+                              name={s.name}
+                              agg={s}
+                              count={s.chapters.length}
+                              countLabel={s.chapters.length === 1 ? "chapter" : "chapters"}
+                              onOpen={() => go({ subject: s.id })}
+                            />
                           ))}
-                        </GroupRow>
-                      ))}
-                    </div>
-                  </Card>
+                        </div>
+                      </Card>
+
+                      <Card
+                        title="Weak topics"
+                        subtitle={`Below ${WEAK_BELOW}% accuracy with ${MIN_ATTEMPTED}+ attempted questions. Revise these first.`}
+                      >
+                        <WeakTopics
+                          topics={weakTopics}
+                          onReattempt={handleReattempt}
+                          gridClass="xl:grid-cols-2"
+                        />
+                      </Card>
+                    </>
+                  )}
+
+                  {view === 1 && subjectNode && (
+                    <Card
+                      title="Chapters"
+                      subtitle="Lowest accuracy first. Tap a chapter to see its saved tests."
+                    >
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
+                        {subjectNode.chapters.map((c) => (
+                          <DrillCard
+                            key={c.id}
+                            name={c.name}
+                            agg={c}
+                            count={c.tests.length}
+                            countLabel={c.tests.length === 1 ? "test" : "tests"}
+                            onOpen={() => go({ subject: subjectNode.id, chapter: c.id })}
+                          />
+                        ))}
+                      </div>
+                    </Card>
+                  )}
+
+                  {view === 2 && chapterNode && (
+                    <Card
+                      title="Score cards"
+                      subtitle="Latest first. Tap a test to see its score details."
+                    >
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {chapterNode.tests.map((a) => (
+                          <TestCard
+                            key={a.id}
+                            attempt={a}
+                            onOpen={openTest}
+                            onReattempt={handleReattempt}
+                          />
+                        ))}
+                      </div>
+                    </Card>
+                  )}
                 </div>
 
-                {/* RIGHT: trend, last 7 days, strong topics */}
+                {/* ------------------------ RIGHT: insights ------------------------ */}
                 <div className="min-w-0 space-y-4 lg:col-span-5 xl:col-span-4">
+                  {view === 1 && (
+                    <Card
+                      title="Weak topics"
+                      subtitle={`In ${subjectNode?.name}, below ${WEAK_BELOW}% accuracy.`}
+                    >
+                      <WeakTopics topics={weakTopics} onReattempt={handleReattempt} />
+                    </Card>
+                  )}
+
+                  {view === 2 && chapterNode && (
+                    <Card title="Topic wise score" subtitle="Lowest accuracy first.">
+                      <TopicBars topics={chapterNode.topics} />
+                    </Card>
+                  )}
+
                   <Card
                     title="Accuracy trend"
                     subtitle={`Last ${trend.length} attempted sets. Dotted red line = ${WEAK_BELOW}%.`}
@@ -1096,11 +1253,13 @@ export default function Statistics() {
                     )}
                   </Card>
 
-                  <Card title="Last 7 days" subtitle="Questions attempted per day.">
-                    <WeekBars attempts={filtered} />
-                  </Card>
+                  {view === 0 && (
+                    <Card title="Last 7 days" subtitle="Questions attempted per day.">
+                      <WeekBars attempts={scoped} />
+                    </Card>
+                  )}
 
-                  {strongTopics.length > 0 && (
+                  {view === 0 && strongTopics.length > 0 && (
                     <Card
                       title="Strong topics"
                       subtitle={`${STRONG_FROM}%+ accuracy. Revise once a week to keep them.`}

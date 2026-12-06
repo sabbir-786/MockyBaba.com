@@ -1,9 +1,10 @@
+
+
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   FileText,
-  GraduationCap,
   Home,
   LogOut,
   Menu,
@@ -12,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import logo from "../assets/logo.png";
 
 const NAV_ITEMS = [
   { path: "/", label: "Home", icon: Home },
@@ -103,9 +105,11 @@ export default function NavigationBar() {
           onClick={() => handleNavigate("/")}
           className={`flex min-w-0 items-center gap-3 rounded-xl text-left ${focusRing}`}
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600/90 text-white">
-            <GraduationCap size={22} strokeWidth={2} aria-hidden="true" />
-          </span>
+          <img
+            src={logo}
+            alt=""
+            className="size-10 shrink-0 rounded-xl object-contain"
+          />
           <span className="min-w-0">
             <span className="block truncate text-sm font-bold tracking-tight text-slate-800 sm:text-base">
               Bank Exam Practice
