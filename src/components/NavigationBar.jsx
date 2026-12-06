@@ -92,16 +92,16 @@ export default function NavigationBar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-brand-navy/10 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75">
+    <header className="sticky top-0 z-40 w-full border-b border-brand-navy/10 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75">
       <div
         ref={wrapperRef}
-        className="relative mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8"
+        className="relative flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8 2xl:px-12"
       >
         {/* Brand */}
         <button
           type="button"
           onClick={() => handleNavigate("/")}
-          className={`flex min-w-0 items-center gap-3 rounded-xl text-left ${focusRing}`}
+          className={`flex min-w-0 cursor-pointer items-center gap-3 rounded-xl text-left ${focusRing}`}
         >
           <img
             src={logo}
@@ -131,7 +131,7 @@ export default function NavigationBar() {
                 type="button"
                 onClick={() => handleNavigate(path)}
                 aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors motion-reduce:transition-none ${focusRing} ${
+                className={`flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors motion-reduce:transition-none ${focusRing} ${
                   active
                     ? "bg-white text-brand-blue shadow-sm ring-1 ring-brand-blue/15"
                     : "text-slate-600 hover:bg-brand-soft hover:text-brand-navy"
@@ -151,7 +151,11 @@ export default function NavigationBar() {
         {/* Right side */}
         <div className="flex shrink-0 items-center gap-2.5">
           <span className="hidden max-w-44 items-center gap-2 rounded-full border border-brand-blue/20 bg-brand-soft px-3 py-1.5 text-xs font-medium text-brand-navy xl:flex">
-            <Target size={14} className="shrink-0 text-brand-blue" aria-hidden="true" />
+            <Target
+              size={14}
+              className="shrink-0 text-brand-blue"
+              aria-hidden="true"
+            />
             <span className="truncate">{targetExam}</span>
           </span>
 
@@ -162,13 +166,17 @@ export default function NavigationBar() {
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className={`flex size-11 items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none md:hidden ${focusRing} ${
+            className={`flex size-11 cursor-pointer items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none md:hidden ${focusRing} ${
               menuOpen
                 ? "border-brand-blue/30 bg-brand-soft text-brand-blue"
                 : "border-brand-navy/10 bg-white text-slate-600 hover:bg-brand-soft"
             }`}
           >
-            {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+            {menuOpen ? (
+              <X size={20} aria-hidden="true" />
+            ) : (
+              <Menu size={20} aria-hidden="true" />
+            )}
           </button>
 
           {/* Desktop: avatar */}
@@ -178,7 +186,7 @@ export default function NavigationBar() {
             aria-label="Account menu"
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className={`hidden size-10 items-center justify-center rounded-full border text-xs font-bold transition-colors motion-reduce:transition-none md:flex ${focusRing} ${
+            className={`hidden size-10 cursor-pointer items-center justify-center rounded-full border text-xs font-bold transition-colors motion-reduce:transition-none md:flex ${focusRing} ${
               menuOpen
                 ? "border-brand-blue/40 bg-brand-blue/15 text-brand-blue"
                 : "border-brand-blue/20 bg-brand-soft text-brand-blue hover:bg-brand-blue/15"
@@ -193,7 +201,7 @@ export default function NavigationBar() {
           <div
             role="menu"
             aria-label="Navigation menu"
-            className="absolute inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-brand-navy/10 bg-white p-2 shadow-lg shadow-brand-navy/5 sm:inset-x-6 md:inset-x-auto md:right-6 md:w-72 lg:right-8"
+            className="absolute inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-brand-navy/10 bg-white p-2 shadow-lg shadow-brand-navy/5 sm:inset-x-6 md:inset-x-auto md:right-6 md:w-72 lg:right-8 2xl:right-12"
           >
             {/* User info */}
             <div className="flex items-center gap-3 rounded-xl bg-brand-bg px-3 py-3">
@@ -201,9 +209,15 @@ export default function NavigationBar() {
                 {initials}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-brand-navy">{displayName}</p>
+                <p className="truncate text-sm font-semibold text-brand-navy">
+                  {displayName}
+                </p>
                 <p className="flex items-center gap-1.5 truncate text-xs text-slate-500">
-                  <Target size={12} className="shrink-0 text-brand-blue" aria-hidden="true" />
+                  <Target
+                    size={12}
+                    className="shrink-0 text-brand-blue"
+                    aria-hidden="true"
+                  />
                   <span className="truncate">{targetExam}</span>
                 </p>
               </div>
@@ -220,7 +234,7 @@ export default function NavigationBar() {
                     role="menuitem"
                     onClick={() => handleNavigate(path)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors motion-reduce:transition-none ${focusRing} ${
+                    className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors motion-reduce:transition-none ${focusRing} ${
                       active
                         ? "bg-brand-soft text-brand-blue"
                         : "text-slate-700 hover:bg-brand-bg"
@@ -243,7 +257,7 @@ export default function NavigationBar() {
                 type="button"
                 role="menuitem"
                 onClick={handleLogout}
-                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
               >
                 <LogOut size={18} aria-hidden="true" />
                 <span>Log out</span>
