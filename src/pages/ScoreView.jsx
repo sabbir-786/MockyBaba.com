@@ -13,7 +13,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { deleteExamAttempt, getExamAttempt } from "../services/examService";
+import {
+  deleteExamAttempt,
+  getExamAttempt,
+  updateExamAttemptTrack,
+} from "../services/examService";
 import { syncUserLeaderboard } from "../services/leaderboardService";
 
 const WEAK_BELOW = 60;
@@ -82,6 +86,20 @@ const fmtDateTime = (ms) =>
         hour12: true,
       })
     : "Just now";
+
+// Old data has no Clerk/PO saved, so it counts as Clerk Prelims.
+const examOf = (a) => {
+  const saved = String(a?.track || a?.examTrack || "").toLowerCase();
+  if (saved !== "clerk" && saved !== "po") {
+    return { track: "clerk", mains: false, label: "Clerk Prelims" };
+  }
+  const mains = String(a?.examLevel || "").toLowerCase() === "mains";
+  return {
+    track: saved,
+    mains,
+    label: `${saved === "po" ? "PO" : "Clerk"} ${mains ? "Mains" : "Prelims"}`,
+  };
+};
 
 const statusOf = (accuracy, graded) => {
   if (accuracy == null || graded < MIN_GRADED)
@@ -165,6 +183,7 @@ export default function ScoreView() {
   const [filter, setFilter] = useState("all");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [moving, setMoving] = useState(false);
 
   const goBack = () => {
     if (location.key !== "default") navigate(-1);
@@ -264,6 +283,22 @@ export default function ScoreView() {
     });
   };
 
+  const handleMove = async () => {
+    if (!attempt?.id) return;
+    const track = examOf(attempt).track === "po" ? "clerk" : "po";
+    setMoving(true);
+    setError("");
+    try {
+      await updateExamAttemptTrack(attempt.id, track);
+      setAttempt((prev) => ({ ...prev, track }));
+    } catch (err) {
+      console.error("Failed to move attempt:", err);
+      setError("Exam change nahi hua. Internet ya Firestore rules check karo.");
+    } finally {
+      setMoving(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!attempt?.id) return;
     setDeleting(true);
@@ -297,7 +332,8 @@ export default function ScoreView() {
   const st = statusOf(accuracy, Math.max(attempted, MIN_GRADED));
   const bookLabel = getBookLabel(attempt);
   const setLabel = getSetLabel(attempt);
-  const isMains = String(attempt?.examLevel || "").toLowerCase() === "mains";
+  const exam = examOf(attempt);
+  const isMains = exam.mains;
 
   return (
     <main className="flex w-full min-w-0 flex-1 flex-col gap-5 bg-brand-bg px-4 pb-12 pt-4 font-sans text-brand-navy antialiased sm:px-6 lg:px-8 lg:pt-5 2xl:px-12">
@@ -319,7 +355,7 @@ export default function ScoreView() {
               <h1 className="truncate text-lg font-extrabold tracking-tight text-brand-navy sm:text-xl">
                 {attempt?.topicName || attempt?.chapterName || "Score Details"}
               </h1>
-              {attempt?.examLevel && (
+              {attempt && (
                 <span
                   className={`hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] sm:inline-flex ${
                     isMains
@@ -327,7 +363,7 @@ export default function ScoreView() {
                       : "border-brand-blue/20 bg-brand-soft text-brand-blue"
                   }`}
                 >
-                  {isMains ? "MAINS" : "PRELIMS"}
+                  {exam.label.toUpperCase()}
                 </span>
               )}
             </div>
@@ -341,7 +377,17 @@ export default function ScoreView() {
         </div>
 
         {attempt && (
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleMove}
+              disabled={moving}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
+            >
+              {moving && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+              <span>Move to {exam.track === "po" ? "Clerk" : "PO"}</span>
+            </button>
+
             <button
               type="button"
               onClick={handleReattempt}
@@ -404,11 +450,9 @@ export default function ScoreView() {
                     {pretty(attempt.subjectId)}
                   </span>
                 )}
-                {attempt.examLevel && (
-                  <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-2.5 py-0.5 text-brand-navy">
-                    {pretty(attempt.examLevel)}
-                  </span>
-                )}
+                <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-2.5 py-0.5 text-brand-navy">
+                  {exam.label}
+                </span>
                 {bookLabel && (
                   <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-indigo-800">
                     Book: {bookLabel}

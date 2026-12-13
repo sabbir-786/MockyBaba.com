@@ -22,6 +22,7 @@ import {
   deleteExamAttempt,
   getUserExamHistory,
   updateExamAttemptMeta,
+  updateExamAttemptTrack,
 } from "../services/examService";
 import { syncUserLeaderboard } from "../services/leaderboardService";
 import usePersistedState from "../hooks/usePersistedState";
@@ -284,7 +285,7 @@ function DayHeader({ dayKeyValue, summary }) {
 /* ------------------------------------------------------------------ */
 /* Single exam card (owns its own edit + delete state)                 */
 /* ------------------------------------------------------------------ */
-function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) {
+function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete, onMove }) {
   const [editing, setEditing] = useState(false);
   const [book, setBook] = useState("");
   const [setName, setSetName] = useState("");
@@ -298,6 +299,18 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
   const bookLabel = getBookLabel(a);
   const setLabel = getSetLabel(a);
   const ms = toMillis(a.submittedAt || a.startedAt);
+
+  const nextTrack = examKeyOf(a).startsWith("po") ? "clerk" : "po";
+
+  const handleMove = async () => {
+    setLocalError("");
+    try {
+      await onMove(a.id, nextTrack);
+    } catch (err) {
+      console.error("Failed to move attempt:", err);
+      setLocalError("Could not move. Check your internet or Firestore rules.");
+    }
+  };
 
   const startEdit = () => {
     setBook(bookLabel || "");
@@ -526,6 +539,13 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={handleMove}
+              className={`inline-flex min-h-9 items-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-900 hover:bg-indigo-100 ${focusRing}`}
+            >
+              Move to {nextTrack === "po" ? "PO" : "Clerk"}
+            </button>
+            <button
+              type="button"
               onClick={() => onReattempt(a)}
               title="Reattempt (replaces this saved score)"
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100/70 ${focusRing}`}
@@ -624,6 +644,13 @@ export default function ScoreCard() {
     await updateExamAttemptMeta(attemptId, { bookName, setName });
     setHistory((prev) =>
       prev.map((item) => (item.id === attemptId ? { ...item, bookName, setName } : item))
+    );
+  };
+
+  const handleMove = async (attemptId, track) => {
+    await updateExamAttemptTrack(attemptId, track);
+    setHistory((prev) =>
+      prev.map((item) => (item.id === attemptId ? { ...item, track } : item))
     );
   };
 
@@ -935,6 +962,7 @@ export default function ScoreCard() {
                           onView={handleView}
                           onSaveMeta={handleSaveMeta}
                           onDelete={handleDeleteAttempt}
+                          onMove={handleMove}
                         />
                       ))}
                     </ul>

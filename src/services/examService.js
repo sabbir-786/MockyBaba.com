@@ -105,6 +105,7 @@ export const buildAttemptFromSession = (userId, session) => {
     topicId: meta.topicId || null,
     topicName: meta.topicName || null,
     examLevel: (meta.examLevel || "prelims").toLowerCase(),
+    track: meta.track || null, // "clerk" | "po"
     bookName: meta.bookName || "",
     setName: meta.setName || "",
 
@@ -223,4 +224,8 @@ export const getLatestTopicAttempt = async (userId, topicId, examLevel) => {
 /* ------------------------------------------------------------------ */
 export async function updateExamAttemptMeta(attemptId, { bookName, setName }) {
   await updateDoc(doc(db, COLLECTION, attemptId), { bookName, setName });
+}
+// Moves a saved attempt to Clerk or PO
+export async function updateExamAttemptTrack(attemptId, track) {
+  await updateDoc(doc(db, COLLECTION, attemptId), { track });
 }

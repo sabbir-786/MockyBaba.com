@@ -15,6 +15,16 @@ import { formatClock, loadSession, saveSession } from "../utils/mockSession.js";
 
 const OPTIONS = ["A", "B", "C", "D", "E"];
 
+const TRACK_KEY = "bankExamTrack"; // same key as the Clerk/PO switch
+
+const readLastTrack = () => {
+  try {
+    return localStorage.getItem(TRACK_KEY) || "";
+  } catch {
+    return "";
+  }
+};
+
 function Modal({ titleId, title, message, icon: Icon, iconClass, children }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/40 px-4 backdrop-blur-md">
@@ -48,6 +58,7 @@ export default function PracticeGrading() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [showUngradedModal, setShowUngradedModal] = useState(false);
+  const [lastTrack, setLastTrack] = useState(readLastTrack);
 
   useEffect(() => {
     if (!session) {
@@ -60,6 +71,7 @@ export default function PracticeGrading() {
   const { startQuestion, endQuestion, answers = {}, meta = {} } = session;
   const autoSubmitted = Boolean(location.state?.autoSubmitted);
   const isMains = String(meta.examLevel || "").toLowerCase() === "mains";
+  const track = meta.track || lastTrack; // "clerk" | "po" | ""
 
   // After an auto-submit the timer is over, so going back to edit is not allowed
   const sheetLocked =
@@ -99,17 +111,31 @@ export default function PracticeGrading() {
     setSession(next);
   };
 
+  const chooseTrack = (value) => {
+    const next = { ...session, meta: { ...meta, track: value } };
+    saveSession(next);
+    setSession(next);
+    setLastTrack(value);
+    setError("");
+    try {
+      localStorage.setItem(TRACK_KEY, value);
+    } catch {
+      // storage blocked: the choice still applies to this test
+    }
+  };
+
   const saveAndContinue = async () => {
     setShowUngradedModal(false);
     setSaving(true);
     setError("");
     try {
+      const tracked = { ...session, meta: { ...meta, track } };
       const attemptId = await savePracticeAttempt(
         currentUser?.uid,
-        session,
+        tracked,
         session.attemptId || null
       );
-      const next = { ...session, attemptId, savedAt: Date.now() };
+      const next = { ...tracked, attemptId, savedAt: Date.now() };
       saveSession(next);
       setSession(next);
 
@@ -132,6 +158,11 @@ export default function PracticeGrading() {
   };
 
   const handleFinish = () => {
+    if (!track) {
+      setError("Pehle Clerk ya PO select karo.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     if (ungradedCount > 0) {
       setShowUngradedModal(true);
       return;
@@ -306,6 +337,36 @@ export default function PracticeGrading() {
               </div>
             )}
 
+            {/* Which exam this test is saved under */}
+            <div className="mb-4 rounded-2xl border border-brand-navy/10 bg-white p-3.5">
+              <p className="text-xs font-bold text-brand-navy">
+                Ye test kis exam ka hai?
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Select exam">
+                {["clerk", "po"].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={saving}
+                    aria-pressed={track === value}
+                    onClick={() => chooseTrack(value)}
+                    className={`cursor-pointer rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
+                      track === value
+                        ? "border-brand-blue bg-brand-blue text-white"
+                        : "border-brand-navy/10 bg-brand-bg text-slate-700 hover:bg-brand-soft"
+                    }`}
+                  >
+                    {value === "po" ? "PO" : "Clerk"} {isMains ? "Mains" : "Prelims"}
+                  </button>
+                ))}
+              </div>
+              {!track && error && (
+                <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
+                  {error}
+                </p>
+              )}
+            </div>
+
             {/* Mobile/Tablet Book / Set Context & Hint */}
             {(meta.bookName || meta.setName) && (
               <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 lg:hidden">
@@ -404,7 +465,7 @@ export default function PracticeGrading() {
             </div>
 
             {/* Save Error Alert */}
-            {error && (
+            {error && track && (
               <div
                 role="alert"
                 className="mt-5 space-y-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"

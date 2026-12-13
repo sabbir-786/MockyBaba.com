@@ -37,6 +37,18 @@ const loadExam = () => {
 const isForExam = (topic, exam) =>
   !topic.track || topic.track === "both" || topic.track === exam;
 
+// Which exam a saved attempt belongs to.
+// Old data has no Clerk/PO saved, so all of it counts as Clerk Prelims.
+const trackOf = (a) => {
+  const saved = String(a?.track || a?.examTrack || "").toLowerCase();
+  return saved === "po" || saved === "clerk" ? saved : "";
+};
+const examOf = (a) => trackOf(a) || "clerk";
+const levelOf = (a) =>
+  trackOf(a) && String(a?.examLevel || "").toLowerCase() === "mains"
+    ? "mains"
+    : "prelims";
+
 const formatNumber = (value) => new Intl.NumberFormat("en-IN").format(value);
 
 const toMillis = (ts) => {
@@ -62,8 +74,7 @@ function computeLevelStats(attempts, chapterId, level) {
   const normalizedLevel = level.toLowerCase();
   const matching = attempts.filter(
     (item) =>
-      item.chapterId === chapterId &&
-      (item.examLevel || "").toLowerCase() === normalizedLevel
+      item.chapterId === chapterId && levelOf(item) === normalizedLevel
   );
 
   let questionsAttempted = 0;
@@ -100,10 +111,7 @@ function computeLastExam(attempts, chapterId, level = null) {
   const matching = attempts
     .filter((item) => {
       if (item.chapterId !== chapterId) return false;
-      if (
-        normalizedLevel &&
-        (item.examLevel || "").toLowerCase() !== normalizedLevel
-      ) {
+      if (normalizedLevel && levelOf(item) !== normalizedLevel) {
         return false;
       }
       return true;
@@ -260,14 +268,11 @@ export default function ChapterDashboard() {
     [allMainsTopics, exam]
   );
 
-  const examAttempts = useMemo(() => {
-    const hidden = new Set(
-      [...allPrelimsTopics, ...allMainsTopics]
-        .filter((t) => !isForExam(t, exam))
-        .map((t) => t.id)
-    );
-    return attempts.filter((a) => !hidden.has(a.topicId));
-  }, [attempts, allPrelimsTopics, allMainsTopics, exam]);
+  // Only the attempts saved for the selected exam
+  const examAttempts = useMemo(
+    () => attempts.filter((a) => examOf(a) === exam),
+    [attempts, exam]
+  );
 
   const prelimsStats = useMemo(
     () => computeLevelStats(examAttempts, chapterId, "prelims"),
@@ -343,22 +348,27 @@ export default function ChapterDashboard() {
               </div>
             </div>
 
-            {/* CLERK | PO Selector */}
+            {/* CLERK | PO Switch */}
             <div
               role="group"
               aria-label="Target exam"
-              className="flex shrink-0 gap-1 rounded-full border border-slate-200/80 bg-slate-100/90 p-1"
+              className="relative grid w-40 shrink-0 grid-cols-2 rounded-full border border-slate-200 bg-slate-100 p-1 shadow-inner sm:w-48"
             >
+              {/* Sliding highlight */}
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full shadow-md transition-all duration-300 ease-out motion-reduce:transition-none ${
+                  exam === "po" ? "translate-x-full bg-[#354b9c]" : "translate-x-0 bg-[#1f8f8b]"
+                }`}
+              />
               {EXAMS.map(({ id, label }) => (
                 <button
                   key={id}
                   type="button"
                   aria-pressed={exam === id}
                   onClick={() => setExam(id)}
-                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#354b9c] sm:text-sm ${
-                    exam === id
-                      ? "bg-[#354b9c] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
+                  className={`relative z-10 cursor-pointer rounded-full py-2 text-sm font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-[#354b9c] ${
+                    exam === id ? "text-white" : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
                   {label}

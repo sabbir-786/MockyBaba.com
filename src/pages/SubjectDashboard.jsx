@@ -11,7 +11,6 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { getUserExamHistory } from "../services/examService";
 import {
-  DEFAULT_TOPICS,
   getChaptersBySubject,
   SUBJECT_META,
 } from "../services/topicService";
@@ -29,6 +28,13 @@ const loadExam = () => {
   } catch {
     return "clerk";
   }
+};
+
+// Which exam a saved attempt belongs to.
+// Old data has no Clerk/PO saved, so all of it counts as Clerk.
+const examOf = (a) => {
+  const saved = String(a?.track || a?.examTrack || "").toLowerCase();
+  return saved === "po" ? "po" : "clerk";
 };
 
 const formatNumber = (value) => new Intl.NumberFormat("en-IN").format(value);
@@ -129,10 +135,13 @@ export default function SubjectDashboard() {
   }, [exam]);
 
   useEffect(() => {
+    setLoading(true);
+  }, [normalizedSubjectId, reloadKey]);
+
+  useEffect(() => {
     let isMounted = true;
 
     async function loadData() {
-      setLoading(true);
       setLoadError(false);
       try {
         const [chapterList, history] = await Promise.all([
@@ -162,16 +171,12 @@ export default function SubjectDashboard() {
     };
   }, [normalizedSubjectId, currentUser?.uid, exam, reloadKey]);
 
-  // Drop attempts on topics that are hidden for the selected exam
-  const examAttempts = useMemo(() => {
-    const hidden = new Set(
-      Object.values(DEFAULT_TOPICS)
-        .flat()
-        .filter((t) => t.track !== "both" && t.track !== exam)
-        .map((t) => t.id)
-    );
-    return attempts.filter((a) => !hidden.has(a.topicId));
-  }, [attempts, exam]);
+  // Only the attempts saved for the selected exam (Manual shows everything)
+  const examAttempts = useMemo(
+    () =>
+      showExamSwitch ? attempts.filter((a) => examOf(a) === exam) : attempts,
+    [attempts, exam, showExamSwitch]
+  );
 
   const chapterStatsMap = useMemo(
     () => buildChapterStatsMap(examAttempts),
@@ -220,23 +225,28 @@ export default function SubjectDashboard() {
             </div>
           </div>
 
-          {/* CLERK | PO Selector */}
+          {/* CLERK | PO Switch (same as the chapter page) */}
           {showExamSwitch && (
             <div
               role="group"
               aria-label="Target exam"
-              className="flex shrink-0 gap-1 rounded-xl border border-brand-navy/10 bg-white p-1"
+              className="relative grid w-40 shrink-0 grid-cols-2 rounded-full border border-slate-200 bg-slate-100 p-1 shadow-inner sm:w-48"
             >
+              {/* Sliding highlight */}
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full shadow-md transition-all duration-300 ease-out motion-reduce:transition-none ${
+                  exam === "po" ? "translate-x-full bg-[#354b9c]" : "translate-x-0 bg-[#1f8f8b]"
+                }`}
+              />
               {EXAMS.map(({ id, label }) => (
                 <button
                   key={id}
                   type="button"
                   aria-pressed={exam === id}
                   onClick={() => setExam(id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-brand-blue sm:text-sm ${
-                    exam === id
-                      ? "bg-brand-blue text-white"
-                      : "text-slate-600 hover:bg-brand-soft"
+                  className={`relative z-10 cursor-pointer rounded-full py-2 text-sm font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-brand-blue ${
+                    exam === id ? "text-white" : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
                   {label}
