@@ -27,6 +27,9 @@ const sortNewestFirst = (items) =>
     (a, b) => getTimestampMillis(b.submittedAt) - getTimestampMillis(a.submittedAt)
   );
 
+// Old records have no status field, so treat them as completed.
+const isCompleted = (item) => !item.status || item.status === "completed";
+
 /* ------------------------------------------------------------------ */
 /* Accuracy                                                            */
 /* ------------------------------------------------------------------ */
@@ -106,8 +109,8 @@ export const buildAttemptFromSession = (userId, session) => {
     topicName: meta.topicName || null,
     examLevel: (meta.examLevel || "prelims").toLowerCase(),
     track: meta.track || null, // "clerk" | "po"
-    bookName: meta.bookName || "",
-    setName: meta.setName || "",
+    bookName: (meta.bookName || session.bookName || "").trim(),
+    setName: (meta.setName || session.setName || "").trim(),
 
     // Range
     startQuestion,
@@ -154,6 +157,12 @@ export const saveExamAttempt = async (attemptData, { overwrite = false } = {}) =
   return id;
 };
 
+// A reattempt may replace a saved score only if it is the same test.
+const isSameTest = (saved, next) =>
+  ["subjectId", "chapterId", "topicId", "startQuestion", "endQuestion"].every(
+    (key) => (saved[key] ?? null) === (next[key] ?? null)
+  );
+
 export const savePracticeAttempt = async (
   userId,
   session,
@@ -167,10 +176,26 @@ export const savePracticeAttempt = async (
     session?.meta?.reattemptId ||
     null;
 
-  const id = targetId || doc(collection(db, COLLECTION)).id;
   const attempt = buildAttemptFromSession(userId, session);
 
-  await saveExamAttempt({ id, ...attempt }, { overwrite: Boolean(targetId) });
+  // A leftover reattemptId must not overwrite a different test.
+  let overwrite = false;
+  if (targetId) {
+    const snap = await getDoc(doc(db, COLLECTION, targetId));
+    const saved = snap.exists() ? snap.data() : null;
+    overwrite = Boolean(saved) && isSameTest(saved, attempt);
+
+    // Keep the saved book, set and Clerk/PO if this session has none.
+    if (overwrite) {
+      attempt.bookName = attempt.bookName || saved.bookName || "";
+      attempt.setName = attempt.setName || saved.setName || "";
+      attempt.track = attempt.track || saved.track || null;
+    }
+  }
+
+  const id = overwrite ? targetId : doc(collection(db, COLLECTION)).id;
+
+  await saveExamAttempt({ id, ...attempt }, { overwrite });
   return id;
 };
 
@@ -200,9 +225,7 @@ export const getUserExamHistory = async (userId) => {
   const q = query(collection(db, COLLECTION), where("userId", "==", userId));
   const snapshot = await getDocs(q);
 
-  return sortNewestFirst(
-    snapshot.docs.map(toAttempt).filter((item) => item.status === "completed")
-  );
+  return sortNewestFirst(snapshot.docs.map(toAttempt).filter(isCompleted));
 };
 
 export const getLatestTopicAttempt = async (userId, topicId, examLevel) => {
@@ -214,7 +237,7 @@ export const getLatestTopicAttempt = async (userId, topicId, examLevel) => {
     history.find(
       (item) =>
         item.topicId === topicId &&
-        (item.examLevel || "").toLowerCase() === normalizedLevel
+        (item.examLevel || "prelims").toLowerCase() === normalizedLevel
     ) || null
   );
 };
@@ -223,7 +246,11 @@ export const getLatestTopicAttempt = async (userId, topicId, examLevel) => {
 /* Update                                                              */
 /* ------------------------------------------------------------------ */
 export async function updateExamAttemptMeta(attemptId, { bookName, setName }) {
-  await updateDoc(doc(db, COLLECTION, attemptId), { bookName, setName });
+  if (!attemptId) throw new Error("Attempt ID is required to update.");
+  await updateDoc(doc(db, COLLECTION, attemptId), {
+    bookName: (bookName || "").trim(),
+    setName: (setName || "").trim(),
+  });
 }
 // Moves a saved attempt to Clerk or PO
 export async function updateExamAttemptTrack(attemptId, track) {

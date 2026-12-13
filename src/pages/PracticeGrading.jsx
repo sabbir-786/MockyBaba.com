@@ -15,34 +15,29 @@ import { formatClock, loadSession, saveSession } from "../utils/mockSession.js";
 
 const OPTIONS = ["A", "B", "C", "D", "E"];
 
-const TRACK_KEY = "bankExamTrack"; // same key as the Clerk/PO switch
-
-const readLastTrack = () => {
-  try {
-    return localStorage.getItem(TRACK_KEY) || "";
-  } catch {
-    return "";
-  }
-};
-
 function Modal({ titleId, title, message, icon: Icon, iconClass, children }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/40 px-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#17295c]/45 px-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-sm rounded-3xl border border-brand-navy/10 bg-white p-6 text-center shadow-xl shadow-brand-navy/10"
+        className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl shadow-slate-900/15"
       >
         <div
-          className={`mx-auto flex size-12 items-center justify-center rounded-full ${iconClass}`}
+          className={`mx-auto flex size-12 items-center justify-center rounded-2xl ${iconClass}`}
         >
           <Icon size={22} aria-hidden="true" />
         </div>
-        <h2 id={titleId} className="mt-3 text-lg font-extrabold text-brand-navy">
+        <h2
+          id={titleId}
+          className="mt-3.5 text-lg font-extrabold tracking-tight text-slate-900"
+        >
           {title}
         </h2>
-        <p className="mt-1.5 text-sm text-slate-500">{message}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+          {message}
+        </p>
         <div className="mt-5 flex flex-col gap-2.5">{children}</div>
       </div>
     </div>
@@ -58,7 +53,15 @@ export default function PracticeGrading() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [showUngradedModal, setShowUngradedModal] = useState(false);
-  const [lastTrack, setLastTrack] = useState(readLastTrack);
+
+  // Lock body scroll so only the grading list scrolls
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     if (!session) {
@@ -71,7 +74,6 @@ export default function PracticeGrading() {
   const { startQuestion, endQuestion, answers = {}, meta = {} } = session;
   const autoSubmitted = Boolean(location.state?.autoSubmitted);
   const isMains = String(meta.examLevel || "").toLowerCase() === "mains";
-  const track = meta.track || lastTrack; // "clerk" | "po" | ""
 
   // After an auto-submit the timer is over, so going back to edit is not allowed
   const sheetLocked =
@@ -111,17 +113,9 @@ export default function PracticeGrading() {
     setSession(next);
   };
 
-  const chooseTrack = (value) => {
-    const next = { ...session, meta: { ...meta, track: value } };
-    saveSession(next);
-    setSession(next);
-    setLastTrack(value);
-    setError("");
-    try {
-      localStorage.setItem(TRACK_KEY, value);
-    } catch {
-      // storage blocked: the choice still applies to this test
-    }
+  const scrollToQuestion = (q) => {
+    const el = document.getElementById(`grade-row-${q}`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const saveAndContinue = async () => {
@@ -129,13 +123,12 @@ export default function PracticeGrading() {
     setSaving(true);
     setError("");
     try {
-      const tracked = { ...session, meta: { ...meta, track } };
       const attemptId = await savePracticeAttempt(
         currentUser?.uid,
-        tracked,
+        session,
         session.attemptId || null
       );
-      const next = { ...tracked, attemptId, savedAt: Date.now() };
+      const next = { ...session, attemptId, savedAt: Date.now() };
       saveSession(next);
       setSession(next);
 
@@ -158,11 +151,6 @@ export default function PracticeGrading() {
   };
 
   const handleFinish = () => {
-    if (!track) {
-      setError("Pehle Clerk ya PO select karo.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
     if (ungradedCount > 0) {
       setShowUngradedModal(true);
       return;
@@ -171,10 +159,10 @@ export default function PracticeGrading() {
   };
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-brand-bg font-sans text-brand-navy antialiased">
-      {/* Sticky Light Header */}
-      <header className="sticky top-0 z-40 border-b border-brand-navy/10 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#f6f8fc] font-sans text-slate-900 antialiased">
+      {/* Steady Top Header */}
+      <header className="z-40 shrink-0 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             {!sheetLocked && (
               <button
@@ -182,24 +170,24 @@ export default function PracticeGrading() {
                 onClick={() => navigate("/practice/sheet")}
                 disabled={saving}
                 aria-label="Back to Answer Sheet"
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-brand-navy/10 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-brand-blue/30 hover:bg-brand-soft hover:text-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none sm:px-3 sm:text-sm"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[#354b9c]/30 hover:bg-[#ebf1fc] hover:text-[#354b9c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm"
               >
-                <ArrowLeft size={16} aria-hidden="true" />
+                <ArrowLeft size={15} aria-hidden="true" />
                 <span className="hidden sm:inline">Sheet</span>
               </button>
             )}
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="truncate text-sm font-extrabold tracking-tight text-brand-navy sm:text-base">
+                <h1 className="truncate text-sm font-extrabold tracking-tight text-[#17295c] sm:text-base">
                   Select Actual Answers
                 </h1>
                 {meta.examLevel && (
                   <span
-                    className={`hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] sm:inline-flex ${
+                    className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] sm:inline-flex ${
                       isMains
-                        ? "border-violet-200 bg-violet-50 text-violet-700"
-                        : "border-brand-blue/20 bg-brand-soft text-brand-blue"
+                        ? "bg-teal-50 text-[#1f8f8b]"
+                        : "bg-[#ebf1fc] text-[#354b9c]"
                     }`}
                   >
                     {isMains ? "MAINS" : "PRELIMS"}
@@ -209,23 +197,37 @@ export default function PracticeGrading() {
               <p className="truncate text-xs text-slate-500">
                 {meta.topicName ? `${meta.topicName} · ` : ""}
                 Graded{" "}
-                <strong className="font-semibold text-brand-navy">
+                <strong className="font-semibold text-slate-800 tabular-nums">
                   {gradedCount}/{attemptedQs.length}
                 </strong>{" "}
-                attempted
+                attempted ({progressPct}%)
               </p>
             </div>
           </div>
 
           {/* Mobile/Tablet Compact Progress Pill */}
-          <span className="shrink-0 rounded-xl border border-brand-blue/20 bg-brand-soft px-3 py-1.5 text-xs font-extrabold tabular-nums text-brand-blue shadow-2xs lg:hidden">
+          <span className="shrink-0 rounded-xl border border-[#354b9c]/20 bg-[#ebf1fc] px-3 py-1.5 text-xs font-extrabold tabular-nums text-[#354b9c] lg:hidden">
             {progressPct}%
           </span>
+
+          {/* Desktop Quick Context Pills */}
+          <div className="hidden items-center gap-2 lg:flex">
+            {meta.bookName && (
+              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
+                Book: <strong className="text-slate-900">{meta.bookName}</strong>
+              </span>
+            )}
+            {meta.setName && (
+              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
+                Set: <strong className="text-slate-900">{meta.setName}</strong>
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Thin Brand Progress Bar */}
+        {/* Progress Bar */}
         <div
-          className="h-1 w-full bg-brand-soft"
+          className="h-1 w-full bg-slate-100"
           role="progressbar"
           aria-valuenow={progressPct}
           aria-valuemin={0}
@@ -233,103 +235,164 @@ export default function PracticeGrading() {
           aria-label="Grading progress"
         >
           <div
-            className="h-full bg-linear-to-r from-brand-blue to-violet-500 transition-all duration-300 motion-reduce:transition-none"
+            className="h-full bg-[#1f8f8b] transition-all duration-300 motion-reduce:transition-none"
             style={{ width: `${progressPct}%` }}
           />
         </div>
       </header>
 
-      {/* Main Content: Left Sticky Setup-Style Panel + Right Vertical OMR List */}
-      <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 sm:pt-6 lg:px-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
-          {/* Left Side: Sticky Grading Summary Card (Desktop) */}
-          <aside className="hidden shrink-0 lg:sticky lg:top-24 lg:block lg:w-80 xl:w-96">
-            <div className="rounded-3xl border border-brand-navy/10 bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] text-brand-blue uppercase">
-                  <CheckCircle2 size={14} aria-hidden="true" />
-                  Answer Key Grading
-                </span>
-                {session.timeSpent != null && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-brand-navy/10 bg-brand-bg px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-brand-navy">
-                    <Clock size={12} className="text-slate-400" aria-hidden="true" />
-                    {formatClock(session.timeSpent)}
+      {/* Main Steady Area: Only the Grading Rows Scroll */}
+      <main className="mx-auto flex w-full max-w-6xl min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 lg:px-8">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-8">
+          {/* Desktop Left Steady Control Panel */}
+          <aside className="hidden min-h-0 shrink-0 lg:flex lg:w-80 lg:flex-col lg:gap-4 xl:w-88">
+            <div className="shrink-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+              {/* Navy Progress Banner */}
+              <div className="bg-[#17295c] px-5 py-4 text-center text-white">
+                <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.12em] text-white/80 uppercase">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 size={13} aria-hidden="true" />
+                    Answer Key
                   </span>
-                )}
-              </div>
+                  {session.timeSpent != null && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] tracking-normal text-white tabular-nums">
+                      <Clock size={11} aria-hidden="true" />
+                      {formatClock(session.timeSpent)}
+                    </span>
+                  )}
+                </div>
 
-              {/* Big Brand Readout */}
-              <div className="mt-4 rounded-2xl border border-brand-blue/15 bg-brand-soft/60 px-4 py-6 text-center">
-                <span className="block text-5xl font-black tracking-tight text-brand-blue tabular-nums xl:text-6xl">
+                <div className="mt-2.5 text-5xl font-black tracking-tight tabular-nums">
                   {progressPct}%
-                </span>
-                <p className="mt-1.5 text-xs font-semibold text-brand-navy/70">
+                </div>
+                <p className="mt-1 text-xs font-medium text-white/75">
                   {gradedCount} of {attemptedQs.length} attempted graded
                 </p>
               </div>
 
-              {/* Stats Grid */}
-              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-brand-navy/10 pt-5 text-center">
-                <div className="rounded-2xl bg-brand-bg px-2 py-2.5">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Graded
-                  </p>
-                  <p className="mt-0.5 text-lg font-extrabold text-brand-blue tabular-nums">
-                    {gradedCount}
-                  </p>
+              <div className="space-y-3.5 p-4">
+                {/* Stats Grid */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-2">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Graded
+                    </p>
+                    <p className="mt-0.5 text-lg font-extrabold text-[#354b9c] tabular-nums">
+                      {gradedCount}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-2">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Left
+                    </p>
+                    <p className="mt-0.5 text-lg font-extrabold text-slate-800 tabular-nums">
+                      {ungradedCount}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-2">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Skipped
+                    </p>
+                    <p className="mt-0.5 text-lg font-extrabold text-slate-400 tabular-nums">
+                      {unattemptedCount}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-2xl bg-brand-bg px-2 py-2.5">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Left
-                  </p>
-                  <p className="mt-0.5 text-lg font-extrabold text-brand-navy tabular-nums">
-                    {ungradedCount}
-                  </p>
+
+                {/* Save Error Alert (Desktop) */}
+                {error && (
+                  <div
+                    role="alert"
+                    className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+                  >
+                    <div className="flex items-start gap-2 font-medium">
+                      <AlertCircle
+                        size={15}
+                        className="mt-0.5 shrink-0 text-rose-600"
+                        aria-hidden="true"
+                      />
+                      <span>{error}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/practice/result")}
+                      className="inline-flex w-full cursor-pointer items-center justify-center rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100/60"
+                    >
+                      Save kiye bina result dekho
+                    </button>
+                  </div>
+                )}
+
+                {/* Finish CTA */}
+                <button
+                  type="button"
+                  onClick={handleFinish}
+                  disabled={saving}
+                  aria-busy={saving}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1f8f8b] px-4 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#197a77] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f8b] disabled:cursor-not-allowed disabled:opacity-65"
+                >
+                  {saving ? (
+                    <>
+                      <Loader2
+                        size={16}
+                        className="animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      <span>Finish &amp; View Results</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Quick-Jump Palette for Attempted Questions */}
+            {attemptedQs.length > 0 && (
+              <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+                <div className="mb-2.5 flex shrink-0 items-center justify-between">
+                  <span className="text-xs font-extrabold tracking-wide text-slate-700 uppercase">
+                    Attempted Palette
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    Tap to jump
+                  </span>
                 </div>
-                <div className="rounded-2xl bg-brand-bg px-2 py-2.5">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Skipped
-                  </p>
-                  <p className="mt-0.5 text-lg font-extrabold text-slate-400 tabular-nums">
-                    {unattemptedCount}
-                  </p>
+                <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
+                  {attemptedQs.map((q) => {
+                    const isGraded = Boolean(answers[q]?.correctAnswer);
+                    return (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => scrollToQuestion(q)}
+                        className={`flex h-8 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition-colors ${
+                          isGraded
+                            ? "border-[#354b9c] bg-[#354b9c] text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[#354b9c]/40 hover:bg-[#ebf1fc] hover:text-[#354b9c]"
+                        }`}
+                      >
+                        {q}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-
-              <p className="mt-4 text-xs leading-relaxed text-slate-500">
-                Tap the correct answer from your book&apos;s answer key for each
-                attempted question.
-              </p>
-
-              {/* Optional Book / Set Context */}
-              {(meta.bookName || meta.setName) && (
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-brand-navy/10 pt-4 text-xs font-medium text-slate-500">
-                  {meta.bookName && (
-                    <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-3 py-1">
-                      Book:{" "}
-                      <strong className="text-brand-navy">{meta.bookName}</strong>
-                    </span>
-                  )}
-                  {meta.setName && (
-                    <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-3 py-1">
-                      Set:{" "}
-                      <strong className="text-brand-navy">{meta.setName}</strong>
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
+            )}
           </aside>
 
-          {/* Right Side: Strictly Vertical Number-Wise Grading Rows */}
-          <section className="w-full max-w-2xl min-w-0 flex-1">
+          {/* Right Side: Steady Alerts + Scrollable Grading OMR Sheet */}
+          <section className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3">
             {autoSubmitted && (
               <div
                 role="status"
-                className="mb-4 flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+                className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 sm:text-sm"
               >
                 <Clock
-                  size={17}
+                  size={16}
                   className="shrink-0 text-amber-600"
                   aria-hidden="true"
                 />
@@ -337,142 +400,15 @@ export default function PracticeGrading() {
               </div>
             )}
 
-            {/* Which exam this test is saved under */}
-            <div className="mb-4 rounded-2xl border border-brand-navy/10 bg-white p-3.5">
-              <p className="text-xs font-bold text-brand-navy">
-                Ye test kis exam ka hai?
-              </p>
-              <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Select exam">
-                {["clerk", "po"].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    disabled={saving}
-                    aria-pressed={track === value}
-                    onClick={() => chooseTrack(value)}
-                    className={`cursor-pointer rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
-                      track === value
-                        ? "border-brand-blue bg-brand-blue text-white"
-                        : "border-brand-navy/10 bg-brand-bg text-slate-700 hover:bg-brand-soft"
-                    }`}
-                  >
-                    {value === "po" ? "PO" : "Clerk"} {isMains ? "Mains" : "Prelims"}
-                  </button>
-                ))}
-              </div>
-              {!track && error && (
-                <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
-                  {error}
-                </p>
-              )}
-            </div>
-
-            {/* Mobile/Tablet Book / Set Context & Hint */}
-            {(meta.bookName || meta.setName) && (
-              <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 lg:hidden">
-                {meta.bookName && (
-                  <span className="rounded-full border border-brand-navy/10 bg-white px-3 py-1">
-                    Book:{" "}
-                    <strong className="text-brand-navy">{meta.bookName}</strong>
-                  </span>
-                )}
-                {meta.setName && (
-                  <span className="rounded-full border border-brand-navy/10 bg-white px-3 py-1">
-                    Set:{" "}
-                    <strong className="text-brand-navy">{meta.setName}</strong>
-                  </span>
-                )}
-              </div>
-            )}
-
-            <p className="mb-4 text-xs font-medium text-slate-500 lg:hidden">
-              Tap the correct answer from your book&apos;s answer key for each
-              attempted question.
-            </p>
-
-            {/* Questions List */}
-            <div className="flex flex-col gap-2.5">
-              {Array.from({ length: totalQuestions }, (_, i) => {
-                const q = startQuestion + i;
-                const data = answers[q];
-                const userAns = data?.userAnswer || null;
-                const actualAns = data?.correctAnswer || null;
-
-                if (!userAns) {
-                  return (
-                    <div
-                      key={q}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-brand-navy/10 bg-white/60 px-3.5 py-3 text-slate-400 sm:px-5 sm:py-3.5"
-                    >
-                      <span className="w-12 shrink-0 text-sm font-bold tabular-nums sm:w-14 sm:text-base">
-                        Q{q}.
-                      </span>
-                      <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-3 py-1 text-xs font-semibold text-slate-400">
-                        Unattempted
-                      </span>
-                    </div>
-                  );
-                }
-
-                const isGraded = Boolean(actualAns);
-
-                return (
-                  <div
-                    key={q}
-                    className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 shadow-2xs transition-colors motion-reduce:transition-none sm:px-5 sm:py-3.5 ${
-                      isGraded
-                        ? "border-brand-blue/30 bg-brand-soft/50"
-                        : "border-brand-navy/10 bg-white"
-                    }`}
-                  >
-                    <span
-                      className={`w-12 shrink-0 text-sm font-extrabold tabular-nums sm:w-14 sm:text-base ${
-                        isGraded ? "text-brand-blue" : "text-brand-navy"
-                      }`}
-                    >
-                      Q{q}.
-                    </span>
-
-                    <div
-                      className="grid flex-1 grid-cols-5 gap-2 sm:gap-3"
-                      role="group"
-                      aria-label={`Actual answer for Question ${q}`}
-                    >
-                      {OPTIONS.map((opt) => {
-                        const selected = actualAns === opt;
-
-                        return (
-                          <button
-                            key={opt}
-                            type="button"
-                            disabled={saving}
-                            aria-pressed={selected}
-                            onClick={() => setActual(q, opt)}
-                            className={`flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border text-sm font-bold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none sm:h-11 ${
-                              selected
-                                ? "border-brand-blue bg-brand-blue text-white shadow-sm shadow-brand-blue/20"
-                                : "border-brand-navy/10 bg-brand-bg text-slate-700 hover:border-brand-blue/40 hover:bg-brand-soft hover:text-brand-blue"
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Save Error Alert */}
-            {error && track && (
+            {/* Mobile/Tablet Save Error Alert */}
+            {error && (
               <div
                 role="alert"
-                className="mt-5 space-y-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+                className="shrink-0 space-y-2 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 lg:hidden"
               >
-                <div className="flex items-start gap-2.5 font-medium">
+                <div className="flex items-start gap-2 font-medium">
                   <AlertCircle
-                    size={18}
+                    size={16}
                     className="mt-0.5 shrink-0 text-rose-600"
                     aria-hidden="true"
                   />
@@ -481,21 +417,122 @@ export default function PracticeGrading() {
                 <button
                   type="button"
                   onClick={() => navigate("/practice/result")}
-                  className="inline-flex cursor-pointer items-center rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-800 shadow-2xs transition-colors hover:bg-rose-100/60"
+                  className="inline-flex cursor-pointer items-center rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100/60"
                 >
                   Save kiye bina result dekho
                 </button>
               </div>
             )}
+
+            {/* Steady Card Wrapper + Scrollable Rows */}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+              {/* Steady Column Header */}
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase sm:px-6">
+                <span className="w-12 sm:w-14">Q. No</span>
+                <span className="flex-1 text-center">
+                  Tap actual answer from your book&apos;s answer key
+                </span>
+              </div>
+
+              {/* Scrollable Question Rows */}
+              <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+                {Array.from({ length: totalQuestions }, (_, i) => {
+                  const q = startQuestion + i;
+                  const data = answers[q];
+                  const userAns = data?.userAnswer || null;
+                  const actualAns = data?.correctAnswer || null;
+
+                  if (!userAns) {
+                    return (
+                      <div
+                        key={q}
+                        id={`grade-row-${q}`}
+                        className="flex items-center justify-between gap-4 bg-slate-50/40 px-4 py-3 text-slate-400 sm:px-6"
+                      >
+                        <div className="flex w-12 shrink-0 items-center gap-1.5 sm:w-14">
+                          <span
+                            className="size-1.5 rounded-full bg-slate-200"
+                            aria-hidden="true"
+                          />
+                          <span className="text-sm font-bold tabular-nums sm:text-base">
+                            {q}
+                          </span>
+                        </div>
+                        <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-400">
+                          Unattempted
+                        </span>
+                      </div>
+                    );
+                  }
+
+                  const isGraded = Boolean(actualAns);
+
+                  return (
+                    <div
+                      key={q}
+                      id={`grade-row-${q}`}
+                      className={`flex items-center gap-4 px-4 py-3.5 transition-colors sm:gap-6 sm:px-6 sm:py-4 ${
+                        isGraded
+                          ? "bg-[#ebf1fc]/45"
+                          : "bg-white hover:bg-slate-50/60"
+                      }`}
+                    >
+                      <div className="flex w-12 shrink-0 items-center gap-1.5 sm:w-14">
+                        <span
+                          className={`size-1.5 rounded-full ${
+                            isGraded ? "bg-[#1f8f8b]" : "bg-slate-200"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`text-sm font-extrabold tabular-nums sm:text-base ${
+                            isGraded ? "text-[#354b9c]" : "text-slate-800"
+                          }`}
+                        >
+                          {q}
+                        </span>
+                      </div>
+
+                      <div
+                        className="grid flex-1 grid-cols-5 place-items-center gap-3 sm:gap-6 md:gap-8"
+                        role="group"
+                        aria-label={`Actual answer for Question ${q}`}
+                      >
+                        {OPTIONS.map((opt) => {
+                          const selected = actualAns === opt;
+
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              disabled={saving}
+                              aria-pressed={selected}
+                              onClick={() => setActual(q, opt)}
+                              className={`flex size-10 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-extrabold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 sm:size-11 ${
+                                selected
+                                  ? "border-[#354b9c] bg-[#354b9c] text-white shadow-sm shadow-[#354b9c]/25"
+                                  : "border-slate-200 bg-white text-slate-600 hover:border-[#354b9c]/50 hover:bg-[#ebf1fc] hover:text-[#354b9c]"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </section>
         </div>
       </main>
 
-      {/* Sticky Bottom Action Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-navy/10 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      {/* Mobile/Tablet Steady Bottom Submit Bar */}
+      <div className="z-30 shrink-0 border-t border-slate-200/80 bg-white/95 backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0 text-xs text-slate-500">
-            <p className="font-bold text-brand-navy">
+            <p className="font-bold text-slate-900 tabular-nums">
               {gradedCount} of {attemptedQs.length} graded
             </p>
             <p className="truncate">
@@ -510,17 +547,17 @@ export default function PracticeGrading() {
             onClick={handleFinish}
             disabled={saving}
             aria-busy={saving}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-brand-blue px-5 py-3 text-sm font-bold text-white shadow-sm shadow-brand-blue/20 transition-colors hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-65 motion-reduce:transition-none"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#1f8f8b] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#197a77] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f8b] disabled:cursor-not-allowed disabled:opacity-65"
           >
             {saving ? (
               <>
-                <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                 <span>Saving...</span>
               </>
             ) : (
               <>
-                <CheckCircle2 size={17} aria-hidden="true" />
-                <span>Finish &amp; View Results</span>
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>Finish &amp; Results</span>
               </>
             )}
           </button>
@@ -540,14 +577,14 @@ export default function PracticeGrading() {
             type="button"
             autoFocus
             onClick={() => setShowUngradedModal(false)}
-            className="cursor-pointer rounded-xl bg-brand-blue px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
+            className="cursor-pointer rounded-xl bg-[#354b9c] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#2c3f85]"
           >
             Wapas jaake grade karo
           </button>
           <button
             type="button"
             onClick={saveAndContinue}
-            className="cursor-pointer rounded-xl border border-brand-navy/10 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-brand-bg motion-reduce:transition-none"
+            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
           >
             Continue anyway
           </button>

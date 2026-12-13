@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getTopUsers, syncUserLeaderboard } from "../services/leaderboardService";
+import banner from "../assets/hero.svg";
 
 // Accuracy = (Correct Answers ÷ Total Attempted Questions) × 100
 // Calculated from the saved totals, so an old saved accuracy value is ignored.
@@ -61,38 +62,40 @@ export default function Leaderboard() {
   }, [tab, currentUser]);
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("/")}
-              aria-label="Back to Home"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 sm:px-3 sm:text-sm"
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">Home</span>
-            </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold tracking-tight sm:text-base">
-                Leaderboard
-              </h1>
-              <p className="truncate text-xs text-slate-500">
-                Tap any user to view their topics and last attempt
-              </p>
-            </div>
+    <main className="flex w-full min-w-0 flex-1 flex-col gap-4 bg-[#f6f8fc] px-4 pb-16 pt-4 text-slate-700 sm:px-6 lg:px-8 lg:pt-5 2xl:px-12">
+      {/* Banner header */}
+      <section
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#17295c] bg-cover bg-right px-5 py-5 text-white shadow-md shadow-slate-900/10 sm:px-6"
+        style={{ backgroundImage: `url(${banner})` }}
+      >
+        <div className="flex min-w-0 items-start gap-3">
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            aria-label="Back to Home"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:px-3 sm:text-sm"
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">Home</span>
+          </button>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-extrabold tracking-tight sm:text-2xl">
+              Leaderboard
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
+              Tap any user to view their topics and last attempt
+            </p>
           </div>
-
-          {!loading && !error && users.length > 0 && (
-            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 tabular-nums">
-              {users.length} {users.length === 1 ? "User" : "Users"}
-            </span>
-          )}
         </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-16 pt-5 sm:px-6 sm:pt-6">
+        {!loading && !error && users.length > 0 && (
+          <span className="shrink-0 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-bold tabular-nums">
+            {users.length} {users.length === 1 ? "User" : "Users"}
+          </span>
+        )}
+      </section>
+
+      <div className="mx-auto w-full max-w-4xl space-y-4">
         {/* Sort Tabs */}
         <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-2xs">
           <button
@@ -100,7 +103,7 @@ export default function Leaderboard() {
             onClick={() => setTab("totalMarks")}
             className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors sm:text-sm ${
               tab === "totalMarks"
-                ? "bg-emerald-600 text-white shadow-xs"
+                ? "bg-[#354b9c] text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-50"
             }`}
           >
@@ -112,7 +115,7 @@ export default function Leaderboard() {
             onClick={() => setTab("totalAttempted")}
             className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors sm:text-sm ${
               tab === "totalAttempted"
-                ? "bg-emerald-600 text-white shadow-xs"
+                ? "bg-[#354b9c] text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-50"
             }`}
           >
@@ -162,8 +165,8 @@ export default function Leaderboard() {
                     onClick={() =>
                       navigate(`/leaderboard/${u.userId}`, { state: { profile: u } })
                     }
-                    className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-emerald-50/40 ${
-                      isMe ? "bg-emerald-50/30" : ""
+                    className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#ebf1fc]/60 ${
+                      isMe ? "bg-[#ebf1fc]/50" : ""
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -186,10 +189,10 @@ export default function Leaderboard() {
                       )}
 
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-slate-900">
+                        <p className="truncate text-sm font-bold text-[#17295c]">
                           {u.displayName || "Student"}
                           {isMe && (
-                            <span className="ml-1.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            <span className="ml-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-[#1f8f8b]">
                               You
                             </span>
                           )}
@@ -202,7 +205,7 @@ export default function Leaderboard() {
 
                     <div className="flex shrink-0 items-center gap-2.5">
                       <div className="text-right">
-                        <p className="text-sm font-extrabold tabular-nums text-slate-900">
+                        <p className="text-sm font-extrabold tabular-nums text-[#17295c]">
                           {tab === "totalMarks"
                             ? `${u.totalMarks ?? 0} pts`
                             : `${u.totalAttempted ?? 0} Qs`}
@@ -221,7 +224,7 @@ export default function Leaderboard() {
             })}
           </ul>
         )}
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

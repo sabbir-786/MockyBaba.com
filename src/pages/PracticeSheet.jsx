@@ -32,22 +32,27 @@ const restoreSession = () => {
 
 function Modal({ titleId, title, message, icon: Icon, iconClass, children }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/40 px-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#17295c]/45 px-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-sm rounded-3xl border border-brand-navy/10 bg-white p-6 text-center shadow-xl shadow-brand-navy/10"
+        className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl shadow-slate-900/15"
       >
         <div
-          className={`mx-auto flex size-12 items-center justify-center rounded-full ${iconClass}`}
+          className={`mx-auto flex size-12 items-center justify-center rounded-2xl ${iconClass}`}
         >
           <Icon size={22} aria-hidden="true" />
         </div>
-        <h2 id={titleId} className="mt-3 text-lg font-extrabold text-brand-navy">
+        <h2
+          id={titleId}
+          className="mt-3.5 text-lg font-extrabold tracking-tight text-slate-900"
+        >
           {title}
         </h2>
-        <p className="mt-1.5 text-sm text-slate-500">{message}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+          {message}
+        </p>
         <div className="mt-5 flex flex-col gap-2.5">{children}</div>
       </div>
     </div>
@@ -69,6 +74,15 @@ export default function PracticeSheet() {
     sessionRef.current = next;
     saveSession(next);
     setSession(next);
+  }, []);
+
+  // Lock body scroll so only the OMR option list scrolls
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
   }, []);
 
   // No session (refresh after clearing, direct URL) -> back to setup
@@ -191,6 +205,11 @@ export default function PracticeSheet() {
     commit({ ...cur, answers: { ...cur.answers, [q]: nextAnswer } });
   };
 
+  const scrollToQuestion = (q) => {
+    const el = document.getElementById(`q-row-${q}`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
   const leavePractice = () => {
     finishedRef.current = true;
     clearSession();
@@ -201,7 +220,6 @@ export default function PracticeSheet() {
     if (stopped) return;
     finishedRef.current = true;
     commit({ ...sessionRef.current, paused: false, sheetOpen: false });
-    // replace removes the extra Back-guard entry from history
     navigate("/practice/grading", { replace: true });
   };
 
@@ -211,32 +229,32 @@ export default function PracticeSheet() {
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-brand-bg font-sans text-brand-navy antialiased">
-      {/* Sticky Light Header */}
-      <header className="sticky top-0 z-40 border-b border-brand-navy/10 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#f6f8fc] font-sans text-slate-900 antialiased">
+      {/* Steady Top Header */}
+      <header className="z-40 shrink-0 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setShowLeaveModal(true)}
               aria-label="Back to setup"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-brand-navy/10 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-brand-blue/30 hover:bg-brand-soft hover:text-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none sm:px-3 sm:text-sm"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[#354b9c]/30 hover:bg-[#ebf1fc] hover:text-[#354b9c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] sm:px-3 sm:text-sm"
             >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">Back</span>
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">Exit</span>
             </button>
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="truncate text-sm font-extrabold tracking-tight text-brand-navy sm:text-base">
+                <h1 className="truncate text-sm font-extrabold tracking-tight text-[#17295c] sm:text-base">
                   {meta.topicName || "OMR Practice Sheet"}
                 </h1>
                 {meta.examLevel && (
                   <span
-                    className={`hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] sm:inline-flex ${
+                    className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] sm:inline-flex ${
                       isMains
-                        ? "border-violet-200 bg-violet-50 text-violet-700"
-                        : "border-brand-blue/20 bg-brand-soft text-brand-blue"
+                        ? "bg-teal-50 text-[#1f8f8b]"
+                        : "bg-[#ebf1fc] text-[#354b9c]"
                     }`}
                   >
                     {isMains ? "MAINS" : "PRELIMS"}
@@ -244,35 +262,36 @@ export default function PracticeSheet() {
                 )}
               </div>
               <p className="truncate text-xs text-slate-500">
-                Q{startQuestion}–Q{endQuestion} · Marked{" "}
-                <strong className="font-semibold text-brand-navy">
+                Q{startQuestion}–Q{endQuestion} ·{" "}
+                <strong className="font-semibold text-slate-800 tabular-nums">
                   {answeredCount}/{total}
-                </strong>
+                </strong>{" "}
+                marked ({progressPct}%)
               </p>
             </div>
           </div>
 
-          {/* Mobile/Tablet Compact Timer Controls (hidden on lg+ where Big Clock is on the left) */}
+          {/* Mobile/Tablet Compact Timer Controls */}
           <div className="flex shrink-0 items-center gap-2 lg:hidden">
             <button
               type="button"
               onClick={() => setPaused(true)}
               aria-label="Pause timer"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-brand-navy/10 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 motion-reduce:transition-none sm:px-3 sm:text-sm"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600 px-2.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 sm:px-3 sm:text-sm"
             >
-              <Pause size={16} aria-hidden="true" />
+              <Pause size={15} aria-hidden="true" />
               <span className="hidden sm:inline">Pause</span>
             </button>
 
             <div
               role="timer"
               aria-live="off"
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold tabular-nums shadow-2xs sm:text-sm ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold tabular-nums sm:text-sm ${
                 !limited
-                  ? "border-brand-navy/10 bg-brand-bg text-brand-navy"
+                  ? "border-slate-200 bg-slate-50 text-[#17295c]"
                   : overtime
                     ? "border-rose-200 bg-rose-50 text-rose-700"
-                    : "border-brand-blue/20 bg-brand-soft text-brand-blue"
+                    : "border-[#354b9c]/20 bg-[#ebf1fc] text-[#354b9c]"
               }`}
             >
               {overtime ? (
@@ -284,18 +303,32 @@ export default function PracticeSheet() {
               ) : (
                 <Clock
                   size={15}
-                  className={`shrink-0 ${limited ? "text-brand-blue" : "text-slate-400"}`}
+                  className={`shrink-0 ${limited ? "text-[#354b9c]" : "text-slate-400"}`}
                   aria-hidden="true"
                 />
               )}
               <span>{formatClock(clockSeconds)}</span>
             </div>
           </div>
+
+          {/* Desktop Quick Status Pill */}
+          <div className="hidden items-center gap-2 lg:flex">
+            {meta.bookName && (
+              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
+                Book: <strong className="text-slate-900">{meta.bookName}</strong>
+              </span>
+            )}
+            {meta.setName && (
+              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
+                Set: <strong className="text-slate-900">{meta.setName}</strong>
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Thin Progress Bar */}
+        {/* Progress Bar */}
         <div
-          className="h-1 w-full bg-brand-soft"
+          className="h-1 w-full bg-slate-100"
           role="progressbar"
           aria-valuenow={progressPct}
           aria-valuemin={0}
@@ -303,196 +336,232 @@ export default function PracticeSheet() {
           aria-label="Questions answered progress"
         >
           <div
-            className="h-full bg-linear-to-r from-brand-blue to-violet-500 transition-all duration-300 motion-reduce:transition-none"
+            className="h-full bg-[#1f8f8b] transition-all duration-300 motion-reduce:transition-none"
             style={{ width: `${progressPct}%` }}
           />
         </div>
       </header>
 
-      {/* Main Content: Left Big Sticky Timer + Right Vertical OMR List */}
-      <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 sm:pt-6 lg:px-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
-          {/* Left Side: Big Sticky Timer Clock (Desktop) */}
-          <aside className="hidden shrink-0 lg:sticky lg:top-24 lg:block lg:w-80 xl:w-96">
+      {/* Main Steady Area: Only the OMR Option List Scrolls */}
+      <main className="mx-auto flex w-full max-w-6xl min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 lg:px-8">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 lg:flex-row lg:gap-8">
+          {/* Desktop Left Steady Control Panel */}
+          <aside className="hidden min-h-0 shrink-0 lg:flex lg:w-80 lg:flex-col lg:gap-4 xl:w-88">
+            {/* Timer Card */}
             <div
-              className={`rounded-3xl border p-6 shadow-sm transition-colors ${
+              className={`shrink-0 overflow-hidden rounded-2xl border shadow-sm transition-colors ${
                 overtime
                   ? "border-rose-200 bg-rose-50/70"
-                  : "border-brand-navy/10 bg-white"
+                  : "border-slate-200/90 bg-white"
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] uppercase ${
-                    overtime
-                      ? "text-rose-600"
-                      : limited
-                        ? "text-brand-blue"
-                        : "text-slate-500"
-                  }`}
-                >
-                  {overtime ? (
-                    <AlertTriangle size={14} aria-hidden="true" />
-                  ) : (
-                    <Clock size={14} aria-hidden="true" />
-                  )}
-                  {timerLabel}
-                </span>
-
-                {session.timerMode === "autosubmit" && limited && (
-                  <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-[10px] font-bold text-brand-blue">
-                    Auto-submit
-                  </span>
-                )}
-              </div>
-
-              {/* Big Digital Clock */}
+              {/* Navy / Overtime Clock Display */}
               <div
-                role="timer"
-                aria-live="off"
-                className={`mt-4 rounded-2xl border px-4 py-6 text-center font-black tracking-tight tabular-nums ${
-                  !limited
-                    ? "border-brand-navy/10 bg-brand-bg text-brand-navy"
-                    : overtime
-                      ? "border-rose-200 bg-white text-rose-700"
-                      : "border-brand-blue/15 bg-brand-soft/60 text-brand-blue"
+                className={`px-5 py-5 text-center ${
+                  overtime
+                    ? "bg-rose-600 text-white"
+                    : "bg-[#17295c] text-white"
                 }`}
               >
-                <span className="text-5xl xl:text-6xl">
+                <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.12em] uppercase text-white/80">
+                  <span className="inline-flex items-center gap-1.5">
+                    {overtime ? (
+                      <AlertTriangle size={13} aria-hidden="true" />
+                    ) : (
+                      <Clock size={13} aria-hidden="true" />
+                    )}
+                    {timerLabel}
+                  </span>
+                  {session.timerMode === "autosubmit" && limited && (
+                    <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] tracking-normal text-white">
+                      Auto-submit
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  role="timer"
+                  aria-live="off"
+                  className="mt-3 text-5xl font-black tracking-tight tabular-nums"
+                >
                   {formatClock(clockSeconds)}
+                </div>
+              </div>
+
+              <div className="p-4">
+                {/* Stats */}
+                <div className="grid grid-cols-2 gap-2.5 text-center">
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Marked
+                    </p>
+                    <p className="mt-0.5 text-xl font-extrabold text-[#354b9c] tabular-nums">
+                      {answeredCount}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Remaining
+                    </p>
+                    <p className="mt-0.5 text-xl font-extrabold text-slate-800 tabular-nums">
+                      {unansweredCount}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="mt-3.5 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaused(true)}
+                    aria-label="Pause timer"
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+                  >
+                    <Pause size={15} aria-hidden="true" />
+                    <span>Pause Timer</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={submit}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1f8f8b] px-4 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#197a77] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f8b]"
+                  >
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    <span>Submit &amp; Grade</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick-Jump Question Palette */}
+            <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+              <div className="mb-2.5 flex shrink-0 items-center justify-between">
+                <span className="text-xs font-extrabold tracking-wide text-slate-700 uppercase">
+                  Question Palette
+                </span>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  Tap to jump
                 </span>
               </div>
-
-              {/* Pause Button */}
-              <button
-                type="button"
-                onClick={() => setPaused(true)}
-                aria-label="Pause timer"
-                className="mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-brand-navy/10 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-2xs transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 motion-reduce:transition-none"
-              >
-                <Pause size={16} aria-hidden="true" />
-                <span>Pause Timer</span>
-              </button>
-
-              {/* Progress Summary */}
-              <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-brand-navy/10 pt-5 text-center">
-                <div className="rounded-2xl bg-brand-bg px-3 py-2.5">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Marked
-                  </p>
-                  <p className="mt-0.5 text-xl font-extrabold text-brand-blue tabular-nums">
-                    {answeredCount}
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-brand-bg px-3 py-2.5">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Left
-                  </p>
-                  <p className="mt-0.5 text-xl font-extrabold text-brand-navy tabular-nums">
-                    {unansweredCount}
-                  </p>
-                </div>
+              <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
+                {questionNumbers.map((q) => {
+                  const isAnswered = Boolean(answers[q]?.userAnswer);
+                  return (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => scrollToQuestion(q)}
+                      className={`flex h-8 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition-colors ${
+                        isAnswered
+                          ? "border-[#354b9c] bg-[#354b9c] text-white"
+                          : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[#354b9c]/40 hover:bg-[#ebf1fc] hover:text-[#354b9c]"
+                      }`}
+                    >
+                      {q}
+                    </button>
+                  );
+                })}
               </div>
-
-              {/* Optional Book / Set Context */}
-              {(meta.bookName || meta.setName) && (
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-brand-navy/10 pt-4 text-xs font-medium text-slate-500">
-                  {meta.bookName && (
-                    <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-3 py-1">
-                      Book:{" "}
-                      <strong className="text-brand-navy">{meta.bookName}</strong>
-                    </span>
-                  )}
-                  {meta.setName && (
-                    <span className="rounded-full border border-brand-navy/10 bg-brand-bg px-3 py-1">
-                      Set:{" "}
-                      <strong className="text-brand-navy">{meta.setName}</strong>
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
           </aside>
 
-          {/* Right Side: Strictly Vertical Number-Wise OMR Rows */}
-          <section className="w-full max-w-2xl min-w-0 flex-1">
-            {/* Book / Set Context on Mobile/Tablet */}
+          {/* Right Side: Steady Card Wrapper + Scrollable OMR Options Field */}
+          <section className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+            {/* Mobile Book/Set pills */}
             {(meta.bookName || meta.setName) && (
-              <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 lg:hidden">
+              <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 text-xs font-medium text-slate-500 lg:hidden">
                 {meta.bookName && (
-                  <span className="rounded-full border border-brand-navy/10 bg-white px-3 py-1">
-                    Book:{" "}
-                    <strong className="text-brand-navy">{meta.bookName}</strong>
+                  <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1">
+                    Book: <strong className="text-slate-900">{meta.bookName}</strong>
                   </span>
                 )}
                 {meta.setName && (
-                  <span className="rounded-full border border-brand-navy/10 bg-white px-3 py-1">
-                    Set:{" "}
-                    <strong className="text-brand-navy">{meta.setName}</strong>
+                  <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1">
+                    Set: <strong className="text-slate-900">{meta.setName}</strong>
                   </span>
                 )}
               </div>
             )}
 
-            <div className="flex flex-col gap-2.5">
-              {questionNumbers.map((q) => {
-                const selected = answers[q]?.userAnswer || null;
-                const isAnswered = Boolean(selected);
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+              {/* Steady OMR Column Header */}
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase sm:px-6">
+                <span className="w-12 sm:w-14">Q. No</span>
+                <span className="flex-1 text-center">
+                  Tap an option to mark · Tap again to clear
+                </span>
+              </div>
 
-                return (
-                  <div
-                    key={q}
-                    className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 shadow-2xs transition-colors motion-reduce:transition-none sm:px-5 sm:py-3.5 ${
-                      isAnswered
-                        ? "border-brand-blue/30 bg-brand-soft/50"
-                        : "border-brand-navy/10 bg-white"
-                    }`}
-                  >
-                    <span
-                      className={`w-12 shrink-0 text-sm font-extrabold tabular-nums sm:w-14 sm:text-base ${
-                        isAnswered ? "text-brand-blue" : "text-brand-navy"
+              {/* Scrollable OMR Option Rows */}
+              <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+                {questionNumbers.map((q) => {
+                  const selected = answers[q]?.userAnswer || null;
+                  const isAnswered = Boolean(selected);
+
+                  return (
+                    <div
+                      key={q}
+                      id={`q-row-${q}`}
+                      className={`flex items-center gap-4 px-4 py-3.5 transition-colors sm:gap-6 sm:px-6 sm:py-4 ${
+                        isAnswered
+                          ? "bg-[#ebf1fc]/45"
+                          : "bg-white hover:bg-slate-50/60"
                       }`}
                     >
-                      Q{q}.
-                    </span>
+                      <div className="flex w-12 shrink-0 items-center gap-1.5 sm:w-14">
+                        <span
+                          className={`size-1.5 rounded-full ${
+                            isAnswered ? "bg-[#1f8f8b]" : "bg-slate-200"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`text-sm font-extrabold tabular-nums sm:text-base ${
+                            isAnswered ? "text-[#354b9c]" : "text-slate-800"
+                          }`}
+                        >
+                          {q}
+                        </span>
+                      </div>
 
-                    <div
-                      className="grid flex-1 grid-cols-5 gap-2 sm:gap-3"
-                      role="group"
-                      aria-label={`Options for Question ${q}`}
-                    >
-                      {OPTIONS.map((opt) => {
-                        const active = selected === opt;
-                        return (
-                          <button
-                            key={opt}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => setAnswer(q, opt)}
-                            className={`flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border text-sm font-bold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue active:scale-95 motion-reduce:transition-none sm:h-11 ${
-                              active
-                                ? "border-brand-blue bg-brand-blue text-white shadow-sm shadow-brand-blue/20"
-                                : "border-brand-navy/10 bg-brand-bg text-slate-700 hover:border-brand-blue/40 hover:bg-brand-soft hover:text-brand-blue"
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
+                      <div
+                        className="grid flex-1 grid-cols-5 place-items-center gap-3 sm:gap-6 md:gap-8"
+                        role="group"
+                        aria-label={`Options for Question ${q}`}
+                      >
+                        {OPTIONS.map((opt) => {
+                          const active = selected === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setAnswer(q, opt)}
+                              className={`flex size-10 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-extrabold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] active:scale-95 sm:size-11 ${
+                                active
+                                  ? "border-[#354b9c] bg-[#354b9c] text-white shadow-sm shadow-[#354b9c]/25"
+                                  : "border-slate-200 bg-white text-slate-600 hover:border-[#354b9c]/50 hover:bg-[#ebf1fc] hover:text-[#354b9c]"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </section>
         </div>
       </main>
 
-      {/* Sticky Bottom Action Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-navy/10 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      {/* Mobile/Tablet Steady Bottom Submit Bar */}
+      <div className="z-30 shrink-0 border-t border-slate-200/80 bg-white/95 backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0 text-xs text-slate-500">
-            <p className="font-bold text-brand-navy">
+            <p className="font-bold text-slate-900 tabular-nums">
               {answeredCount} of {total} marked
             </p>
             <p className="truncate">
@@ -505,43 +574,43 @@ export default function PracticeSheet() {
           <button
             type="button"
             onClick={submit}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-brand-blue px-5 py-3 text-sm font-bold text-white shadow-sm shadow-brand-blue/20 transition-colors hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#1f8f8b] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#197a77] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f8b]"
           >
-            <CheckCircle2 size={17} aria-hidden="true" />
+            <CheckCircle2 size={16} aria-hidden="true" />
             <span>Submit &amp; Grade</span>
           </button>
         </div>
       </div>
 
-      {/* Pause popup */}
+      {/* Pause Popup */}
       {paused && !showLeaveModal && (
         <Modal
           titleId="pause-title"
           title="Practice paused"
           message={`Timer ruka hua hai: ${formatClock(clockSeconds)}. Marked: ${answeredCount}/${total}.`}
           icon={Pause}
-          iconClass="bg-amber-100 text-amber-700"
+          iconClass="bg-rose-100 text-rose-700"
         >
           <button
             type="button"
             autoFocus
             onClick={() => setPaused(false)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-blue px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
+            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#354b9c] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#2c3f85]"
           >
             <Play size={16} aria-hidden="true" />
-            <span>Resume</span>
+            <span>Resume Practice</span>
           </button>
           <button
             type="button"
             onClick={() => setShowLeaveModal(true)}
-            className="rounded-xl border border-brand-navy/10 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-brand-bg motion-reduce:transition-none"
+            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
           >
             Practice chhodo
           </button>
         </Modal>
       )}
 
-      {/* Leave warning popup */}
+      {/* Leave Warning Popup */}
       {showLeaveModal && (
         <Modal
           titleId="leave-title"
@@ -554,14 +623,14 @@ export default function PracticeSheet() {
             type="button"
             autoFocus
             onClick={() => setShowLeaveModal(false)}
-            className="rounded-xl bg-brand-blue px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
+            className="cursor-pointer rounded-xl bg-[#354b9c] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#2c3f85]"
           >
             Nahi, yahin raho
           </button>
           <button
             type="button"
             onClick={leavePractice}
-            className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 motion-reduce:transition-none"
+            className="cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-100"
           >
             Haan, delete karke wapas jao
           </button>

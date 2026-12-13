@@ -19,7 +19,7 @@ export default function Hero({
       className="relative overflow-hidden rounded-2xl bg-[#17295c] bg-cover bg-center px-6 py-6 text-white shadow-md shadow-slate-900/15 sm:px-8 sm:py-7 lg:px-10 lg:py-8"
       style={{ backgroundImage: `url(${heroBg})` }}
     >
-      <div className="relative z-10 grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
+      <div className="relative z-10 grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         {/* Greeting + actions */}
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-[2.15rem]">

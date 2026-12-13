@@ -9,6 +9,7 @@ import {
   FileText,
   ListChecks,
   Loader2,
+  Plus,
   RotateCcw,
   Target,
   Timer,
@@ -17,6 +18,7 @@ import { useAuth } from "../context/AuthContext";
 import { getUserExamHistory } from "../services/examService";
 import useScrollRestore from "../hooks/useScrollRestore";
 import SubjectCardStatics, { ChapterCollapseList } from "./SubjectCardStatics";
+import banner from "../assets/hero.svg";
 
 /* ------------------------------------------------------------------ */
 /* Tunable thresholds                                                  */
@@ -28,7 +30,7 @@ const SLOW_SEC_PER_Q = 75; // sec/question above this = slow
 const TREND_POINTS = 10; // attempts shown in the trend chart
 
 const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c]";
 
 // Keeps the last loaded history so coming Back shows content instantly
 // (no spinner, so the saved scroll position can be restored at once).
@@ -151,16 +153,16 @@ const byLatestFirst = (a, b) => toMillis(b.submittedAt) - toMillis(a.submittedAt
 
 const TONES = {
   emerald: {
-    bar: "bg-emerald-500",
+    bar: "bg-[#1f8f8b]",
     chip: "border-emerald-200 bg-emerald-50 text-emerald-800",
   },
   amber: {
-    bar: "bg-amber-500",
+    bar: "bg-amber-400",
     chip: "border-amber-200 bg-amber-50 text-amber-800",
   },
   rose: {
     bar: "bg-rose-500",
-    chip: "border-rose-200 bg-rose-50 text-rose-800",
+    chip: "border-rose-200 bg-rose-50 text-rose-700",
   },
   slate: {
     bar: "bg-slate-300",
@@ -228,7 +230,8 @@ const toCardTest = (a) => {
     raw: a, // the original attempt, used to open details / reattempt
     title: a.topicName || (a.topicId ? pretty(a.topicId) : "Practice set"),
     series: getBookLabel(a),
-    range: hasRange ? `${a.startQuestion} To ${a.endQuestion}` : getSetLabel(a),
+    setName: getSetLabel(a),
+    range: hasRange ? `${a.startQuestion} To ${a.endQuestion}` : null,
     date: toMillis(a.submittedAt || a.startedAt) || null,
     marks: scoreOf(a),
     totalQ: a.totalQuestions || 0,
@@ -261,9 +264,9 @@ const examKeyOf = (a) => {
 /* ------------------------------------------------------------------ */
 function Card({ title, subtitle, children }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
-      <div>
-        <h2 className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
+    <section className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm shadow-slate-900/5 sm:p-5">
+      <div className="border-b border-slate-100 pb-3">
+        <h2 className="text-sm font-extrabold tracking-tight text-[#17295c] sm:text-base">
           {title}
         </h2>
         {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
@@ -273,17 +276,41 @@ function Card({ title, subtitle, children }) {
   );
 }
 
-function StatTile({ icon: Icon, label, value, hint }) {
+function StatTile({ icon: Icon, label, value, hint, tone = "blue" }) {
+  const iconTone =
+    tone === "teal"
+      ? "bg-teal-50 text-[#1f8f8b]"
+      : tone === "amber"
+        ? "bg-amber-50 text-amber-700"
+        : tone === "navy"
+          ? "bg-slate-100 text-[#17295c]"
+          : "bg-[#ebf1fc] text-[#354b9c]";
+
+  const valueTone =
+    tone === "teal"
+      ? "text-[#1f8f8b]"
+      : tone === "amber"
+        ? "text-amber-700"
+        : tone === "blue"
+          ? "text-[#354b9c]"
+          : "text-[#17295c]";
+
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-      <div className="flex items-center gap-2 text-slate-500">
-        <Icon size={15} aria-hidden="true" />
-        <span className="text-xs font-semibold">{label}</span>
+    <div className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm shadow-slate-900/5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">
+          {label}
+        </span>
+        <span
+          className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${iconTone}`}
+        >
+          <Icon size={16} aria-hidden="true" />
+        </span>
       </div>
-      <p className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight text-slate-900">
+      <p className={`mt-2 text-2xl font-extrabold tabular-nums tracking-tight ${valueTone}`}>
         {value}
       </p>
-      {hint && <p className="mt-0.5 truncate text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="mt-0.5 truncate text-xs font-medium text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -299,10 +326,10 @@ function Chips({ options, value, onChange, label }) {
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${focusRing} ${
+            className={`min-h-8 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${focusRing} ${
               active
-                ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50"
+                ? "border-[#354b9c] bg-[#354b9c] text-white shadow-xs"
+                : "border-slate-200 bg-white text-slate-600 hover:border-[#354b9c]/40 hover:bg-[#ebf1fc] hover:text-[#354b9c]"
             }`}
           >
             {o.label}
@@ -357,26 +384,26 @@ function BookSetList({ list, onReattempt }) {
   if (rows.length === 0) return null;
 
   return (
-    <ul className="mt-2.5 divide-y divide-slate-100 rounded-lg border border-slate-200/80 bg-slate-50/60">
+    <ul className="mt-2.5 divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-white">
       {rows.map((r) => {
         const st = statusOf(r.accuracy, MIN_ATTEMPTED);
         return (
-          <li key={r.key} className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2">
+          <li key={r.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+              <span className="rounded-lg border border-[#354b9c]/15 bg-[#ebf1fc] px-2 py-0.5 text-[10px] font-bold text-[#17295c]">
                 {r.book}
               </span>
-              <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+              <span className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-[#1f8f8b]">
                 {r.set}
               </span>
               {r.attempts > 1 && (
-                <span className="text-[10px] font-medium text-slate-500">{r.attempts}x</span>
+                <span className="text-[10px] font-semibold text-slate-400">{r.attempts}x</span>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2 text-xs">
               <span className="text-slate-500">
                 Score:{" "}
-                <strong className="font-semibold text-slate-700">
+                <strong className="font-bold text-[#17295c] tabular-nums">
                   {trim1(r.marks)}/{r.totalQ}
                 </strong>
               </span>
@@ -392,7 +419,7 @@ function BookSetList({ list, onReattempt }) {
                   type="button"
                   onClick={() => onReattempt(r.latestAttempt)}
                   title="Reattempt this set (replaces last exam)"
-                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:border-amber-300 hover:bg-amber-100"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:border-amber-300 hover:bg-amber-100"
                 >
                   <RotateCcw size={11} aria-hidden="true" />
                   <span>Reattempt</span>
@@ -410,10 +437,10 @@ function BookSetList({ list, onReattempt }) {
 function WeakTopics({ topics, onReattempt, gridClass = "" }) {
   if (topics.length === 0) {
     return (
-      <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
-        <CheckCircle2 size={16} aria-hidden="true" />
-        No weak topic found yet. Keep practising to get more data.
-      </p>
+      <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-3 text-sm font-semibold text-emerald-800">
+        <CheckCircle2 size={17} className="shrink-0 text-[#1f8f8b]" aria-hidden="true" />
+        <span>No weak topic found yet. Keep practising to build more data.</span>
+      </div>
     );
   }
   return (
@@ -423,32 +450,34 @@ function WeakTopics({ topics, onReattempt, gridClass = "" }) {
         return (
           <li
             key={t.key}
-            className="min-w-0 rounded-xl border border-rose-200/80 bg-rose-50/30 p-3.5"
+            className="min-w-0 rounded-xl border border-rose-200/90 bg-rose-50/35 p-3.5"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold">{t.name}</p>
-                {t.chapter && <p className="truncate text-xs text-slate-500">{t.chapter}</p>}
+                <p className="truncate text-sm font-extrabold text-[#17295c]">{t.name}</p>
+                {t.chapter && (
+                  <p className="truncate text-xs font-medium text-slate-500">{t.chapter}</p>
+                )}
               </div>
-              <span className="shrink-0 text-lg font-extrabold tabular-nums text-rose-700">
+              <span className="shrink-0 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-sm font-extrabold tabular-nums text-rose-700">
                 {t.accuracy}%
               </span>
             </div>
             <div className="mt-2.5">
               <AccuracyBar accuracy={t.accuracy} tone="rose" />
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-              <span>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-medium text-slate-600">
+              <span className="tabular-nums">
                 {t.correct}/{t.attempted} correct
               </span>
-              <span>{t.secPerQ}s per Q</span>
-              <span>{t.attempts} sets</span>
+              <span className="tabular-nums">{t.secPerQ}s / Q</span>
+              <span className="tabular-nums">{t.attempts} sets</span>
               <span
-                className={`rounded-full border px-2 py-0.5 font-semibold ${
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${
                   slow ? TONES.amber.chip : TONES.rose.chip
                 }`}
               >
-                {slow ? "Slow and inaccurate: concept gap" : "Fast but wrong: careless or trap"}
+                {slow ? "Slow & inaccurate: concept gap" : "Fast but wrong: careless / trap"}
               </span>
             </div>
             <BookSetList list={t.list} onReattempt={onReattempt} />
@@ -462,9 +491,9 @@ function WeakTopics({ topics, onReattempt, gridClass = "" }) {
 /** Accuracy per attempt, oldest -> newest. Plain SVG, no chart library. */
 function TrendChart({ attempts }) {
   const W = 320;
-  const H = 130;
-  const padX = 22;
-  const padTop = 10;
+  const H = 136;
+  const padX = 24;
+  const padTop = 12;
   const padBottom = 22;
   const innerW = W - padX * 2;
   const innerH = H - padTop - padBottom;
@@ -478,6 +507,12 @@ function TrendChart({ attempts }) {
     return { cx: x(i), cy: y(v), v, d: fmtDate(toMillis(a.submittedAt)) };
   });
 
+  const lineCoords = points.map((p) => `${p.cx},${p.cy}`).join(" ");
+  const areaCoords =
+    points.length > 1
+      ? `${points[0].cx},${y(0)} ${lineCoords} ${points[points.length - 1].cx},${y(0)}`
+      : "";
+
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -487,6 +522,13 @@ function TrendChart({ attempts }) {
         .map((p) => `${p.v}%`)
         .join(", ")}`}
     >
+      <defs>
+        <linearGradient id="trendAreaFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#354b9c" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#354b9c" stopOpacity="0.01" />
+        </linearGradient>
+      </defs>
+
       {[0, 50, 100].map((g) => (
         <g key={g}>
           <line
@@ -508,24 +550,26 @@ function TrendChart({ attempts }) {
         x2={W - padX}
         y1={y(WEAK_BELOW)}
         y2={y(WEAK_BELOW)}
-        stroke="#fda4af"
+        stroke="#fb7185"
         strokeDasharray="2 3"
       />
+
+      {areaCoords && <polygon points={areaCoords} fill="url(#trendAreaFill)" />}
 
       {points.length > 1 && (
         <polyline
           fill="none"
-          stroke="#10b981"
+          stroke="#354b9c"
           strokeWidth="2.5"
           strokeLinejoin="round"
           strokeLinecap="round"
-          points={points.map((p) => `${p.cx},${p.cy}`).join(" ")}
+          points={lineCoords}
         />
       )}
 
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={p.cx} cy={p.cy} r="4" fill="#fff" stroke="#10b981" strokeWidth="2" />
+          <circle cx={p.cx} cy={p.cy} r="4" fill="#fff" stroke="#354b9c" strokeWidth="2.2" />
           {(points.length <= 6 || i === 0 || i === points.length - 1) && (
             <text x={p.cx} y={H - 6} fontSize="8.5" textAnchor="middle" fill="#64748b">
               {p.d}
@@ -570,21 +614,24 @@ function WeekBars({ attempts }) {
       <div className="flex h-28 items-end gap-2">
         {days.map((d) => (
           <div key={d.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-            <span className="text-[10px] font-semibold tabular-nums text-slate-500">
+            <span className="text-[10px] font-bold tabular-nums text-[#17295c]">
               {d.count || ""}
             </span>
             <div
-              className={`w-full rounded-t-lg ${d.count ? "bg-emerald-500" : "bg-slate-100"}`}
-              style={{ height: `${Math.max(4, (d.count / max) * 100)}%` }}
+              className={`w-full rounded-t-lg transition-all ${
+                d.count ? "bg-[#1f8f8b] hover:bg-[#197a77]" : "bg-[#f6f8fc]"
+              }`}
+              style={{ height: `${Math.max(6, (d.count / max) * 100)}%` }}
               title={`${d.label}: ${d.count} questions`}
             />
-            <span className="text-[10px] font-medium text-slate-500">{d.label}</span>
+            <span className="text-[10px] font-semibold text-slate-500">{d.label}</span>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-xs text-slate-500">
-        <strong className="font-semibold text-slate-700">{total}</strong> questions in{" "}
-        <strong className="font-semibold text-slate-700">{activeDays}/7</strong> days
+      <p className="mt-3 border-t border-slate-100 pt-2.5 text-xs text-slate-500">
+        <strong className="font-bold text-[#17295c] tabular-nums">{total}</strong> questions in{" "}
+        <strong className="font-bold text-[#354b9c] tabular-nums">{activeDays}/7</strong> active
+        days
       </p>
     </>
   );
@@ -593,14 +640,6 @@ function WeekBars({ attempts }) {
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
-/**
- * Two levels, driven by the URL so Back always works:
- *   /statistics                    Subject cards
- *   /statistics?subject=reasoning  Chapters of that subject, each one collapsible
- *                                  (tap a chapter to show all its score cards)
- * Tapping a score card opens /statistics/:id. Back returns here with the same
- * chapters still open. The exam filter (e.g. po-mains) rides along as &exam=...
- */
 export default function Statistics() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -660,9 +699,6 @@ export default function Statistics() {
   // Opening a subject pushes a history entry and marks it as an in-page drill
   const go = (next) => navigate(buildUrl(next), { state: { drill: true } });
 
-  // Back inside Statistics: pop history if we drilled in (keeps the scroll spot),
-  // otherwise (direct link / refresh) jump to the subject list.
-  // Back on the subject list: previous page, or Home if there is none.
   const goUp = () => {
     if (view === 0) {
       if (location.key !== "default") navigate(-1);
@@ -809,45 +845,63 @@ export default function Statistics() {
 
   /* ----------------------------- render ----------------------------- */
   return (
-    <main className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-slate-700 sm:px-6 lg:gap-5 lg:px-8 lg:py-5 2xl:px-12">
-      {/* Title bar */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <main className="flex w-full min-w-0 flex-1 flex-col gap-5 bg-[#f6f8fc] px-4 py-4 text-slate-700 sm:px-6 lg:px-8 lg:py-5 2xl:px-12">
+      {/* Header Banner */}
+      <section
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#17295c] bg-cover bg-right px-5 py-5 text-white shadow-md shadow-slate-900/10 sm:px-6"
+        style={{ backgroundImage: `url(${banner})` }}
+      >
         <div className="flex min-w-0 items-start gap-3">
-            <button
-              type="button"
-              onClick={goUp}
-              aria-label={view === 0 ? "Go back" : "Back to subjects"}
-              className={`mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 sm:px-3 sm:text-sm ${focusRing}`}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">{view === 0 ? "Back" : "Subjects"}</span>
-            </button>
+          <button
+            type="button"
+            onClick={goUp}
+            aria-label={view === 0 ? "Go back" : "Back to subjects"}
+            className={`mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:px-3 sm:text-sm ${focusRing}`}
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">{view === 0 ? "Back" : "Subjects"}</span>
+          </button>
+
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+            <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.14em] uppercase">
+              {view === 0 ? "Performance Insights" : "Subject Breakdown"}
+            </span>
+            <h1 className="mt-1 truncate text-xl font-extrabold tracking-tight sm:text-2xl">
               {notFound ? "Not found" : title}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
               {notFound ? "This subject has no saved tests for the selected exam." : subtitle}
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate("/scorecards")}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-100 ${focusRing}`}
-        >
-          <FileText size={15} aria-hidden="true" />
-          <span>Score Cards</span>
-        </button>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate("/scorecards")}
+            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20 ${focusRing}`}
+          >
+            <FileText size={15} aria-hidden="true" />
+            <span>Score Cards</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate("/practice/setup")}
+            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#1f8f8b] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#197a77] ${focusRing}`}
+          >
+            <Plus size={15} aria-hidden="true" />
+            <span>New Practice</span>
+          </button>
+        </div>
+      </section>
 
       {loading && (
         <div
           role="status"
           className="flex items-center justify-center gap-2 py-24 text-sm font-medium text-slate-500"
         >
-          <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+          <Loader2 size={18} className="animate-spin text-[#354b9c]" aria-hidden="true" />
           Loading your statistics...
         </div>
       )}
@@ -863,17 +917,20 @@ export default function Statistics() {
       )}
 
       {!loading && !error && history.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-          <BarChart3 size={28} className="mx-auto text-slate-400" aria-hidden="true" />
-          <h2 className="mt-3 text-base font-extrabold">No attempts yet</h2>
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center shadow-sm">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#ebf1fc] text-[#354b9c]">
+            <BarChart3 size={24} aria-hidden="true" />
+          </div>
+          <h2 className="mt-3.5 text-base font-extrabold text-[#17295c]">No attempts yet</h2>
           <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">
             Finish one practice set and grade it. Your statistics appear here.
           </p>
           <button
             type="button"
             onClick={() => navigate("/practice/setup")}
-            className={`mt-5 inline-flex items-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 ${focusRing}`}
+            className={`mt-5 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-[#1f8f8b] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#197a77] ${focusRing}`}
           >
+            <Plus size={16} aria-hidden="true" />
             Start practice
           </button>
         </div>
@@ -882,26 +939,40 @@ export default function Statistics() {
       {!loading && history.length > 0 && (
         <>
           {/* Exam filter (kept in the URL, so it survives Back) */}
-          <Chips
-            label="Filter by exam"
-            options={EXAM_OPTIONS}
-            value={exam}
-            onChange={changeExam}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-sm shadow-slate-900/5">
+            <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              Filter Exam
+            </span>
+            <Chips
+              label="Filter by exam"
+              options={EXAM_OPTIONS}
+              value={exam}
+              onChange={changeExam}
+            />
+          </div>
 
           {filtered.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-              No attempts match this filter.
-            </p>
+            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+              <p className="text-sm font-medium text-slate-500">
+                No attempts match this exam filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => changeExam("all")}
+                className={`mt-3 min-h-9 cursor-pointer rounded-xl border border-[#354b9c]/20 bg-[#ebf1fc] px-4 py-2 text-xs font-bold text-[#354b9c] transition-colors hover:bg-[#354b9c] hover:text-white ${focusRing}`}
+              >
+                Show all exams
+              </button>
+            </div>
           ) : notFound ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-              <p className="text-sm text-slate-500">
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+              <p className="text-sm font-medium text-slate-500">
                 Nothing saved here for this exam. It may have been deleted.
               </p>
               <button
                 type="button"
                 onClick={goUp}
-                className={`mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 ${focusRing}`}
+                className={`mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:border-[#354b9c]/30 hover:bg-[#ebf1fc] hover:text-[#354b9c] ${focusRing}`}
               >
                 <ArrowLeft size={14} aria-hidden="true" />
                 Go back
@@ -914,32 +985,36 @@ export default function Statistics() {
                 <StatTile
                   icon={Target}
                   label="Accuracy"
+                  tone="blue"
                   value={overall.accuracy == null ? "--" : `${overall.accuracy}%`}
                   hint={`${overall.correct} right of ${overall.attempted} attempted`}
                 />
                 <StatTile
                   icon={ListChecks}
                   label="Attempted"
+                  tone="navy"
                   value={overall.attempted}
                   hint={`${overall.attempts} sets`}
                 />
                 <StatTile
                   icon={Timer}
                   label="Time per Q"
+                  tone="teal"
                   value={overall.secPerQ == null ? "--" : `${overall.secPerQ}s`}
                   hint={`${fmtDuration(overall.seconds)} total`}
                 />
                 <StatTile
                   icon={AlertTriangle}
                   label="Ungraded"
+                  tone="amber"
                   value={overall.ungraded}
                   hint="Counted as attempted"
                 />
               </div>
 
-              <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
+              <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-12">
                 {/* ------------------------ LEFT: subjects, or the subject's chapters ------------------------ */}
-                <div className="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
+                <div className="min-w-0 space-y-5 lg:col-span-7 xl:col-span-8">
                   {view === 0 && (
                     <>
                       <SubjectCardStatics
@@ -970,7 +1045,7 @@ export default function Statistics() {
                 </div>
 
                 {/* ------------------------ RIGHT: insights ------------------------ */}
-                <div className="min-w-0 space-y-4 lg:col-span-5 xl:col-span-4">
+                <div className="min-w-0 space-y-5 lg:col-span-5 xl:col-span-4">
                   {view === 1 && (
                     <Card
                       title="Weak topics"
@@ -1010,8 +1085,8 @@ export default function Statistics() {
                             key={t.key}
                             className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                           >
-                            <p className="truncate text-sm font-semibold">{t.name}</p>
-                            <span className="shrink-0 text-sm font-extrabold tabular-nums text-emerald-700">
+                            <p className="truncate text-sm font-bold text-[#17295c]">{t.name}</p>
+                            <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-emerald-700">
                               {t.accuracy}%
                             </span>
                           </li>

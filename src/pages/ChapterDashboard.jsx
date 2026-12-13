@@ -18,7 +18,8 @@ import {
   getTopicsByChapterAndLevel,
   SUBJECT_META,
 } from "../services/topicService";
-import mathBg from "../assets/math-background.svg";
+import studyBg from "../assets/math-background.svg";
+import heroBg from "../assets/hero.svg";
 
 const EXAM_KEY = "bankExamTrack";
 const EXAMS = [
@@ -123,7 +124,7 @@ function computeLastExam(attempts, chapterId, level = null) {
 
 function MetricTile({ icon: Icon, label, value, accentClass, highlight = false }) {
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-4">
+    <div className="rounded-xl border border-slate-200/80 bg-white/95 p-4">
       <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
         <Icon size={15} className={`shrink-0 ${accentClass}`} aria-hidden="true" />
         <span>{label}</span>
@@ -255,6 +256,12 @@ export default function ChapterDashboard() {
   ).toLowerCase();
   const subjectName = SUBJECT_META[subjectId]?.name || subjectId;
 
+  // Same card colours as the Home page
+  const cardAccent =
+    subjectId === "aptitude"
+      ? "border-amber-200 hover:border-amber-400"
+      : "border-emerald-200 hover:border-emerald-400";
+
   const prelimsAvailable = chapter?.prelimsAvailable !== false;
   const mainsAvailable = chapter?.mainsAvailable !== false;
 
@@ -315,11 +322,11 @@ export default function ChapterDashboard() {
 
   return (
     <div className="relative flex min-h-screen min-h-dvh w-full flex-col bg-[#f6f8fc] font-sans text-slate-900 antialiased">
-      {/* Fixed math watermark background */}
+      {/* Fixed, softly blurred study background */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-90"
-        style={{ backgroundImage: `url(${mathBg})` }}
+        className="pointer-events-none fixed -inset-2 z-0 bg-cover bg-center bg-no-repeat opacity-70 blur-[2px]"
+        style={{ backgroundImage: `url(${studyBg})` }}
       />
 
       <div className="relative z-10 flex min-h-screen min-h-dvh w-full flex-col">
@@ -414,14 +421,18 @@ export default function ChapterDashboard() {
                   onClick={() => setActiveLevel("prelims")}
                   className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 px-4 py-3.5 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${
                     isPrelims
-                      ? "border-[#354b9c] bg-[#ebf1fc]/80 text-[#1e2e69] shadow-2xs"
+                      ? "border-[#354b9c] bg-[#354b9c] text-white shadow-sm"
                       : "border-transparent bg-transparent text-slate-700 hover:bg-slate-50"
                   }`}
                 >
                   <span className="text-sm font-extrabold tracking-wide sm:text-base">
                     {examLabel.toUpperCase()} PRELIMS
                   </span>
-                  <span className="text-xs font-medium text-slate-600">
+                  <span
+                    className={`text-xs font-medium ${
+                      isPrelims ? "text-blue-100" : "text-slate-600"
+                    }`}
+                  >
                     {prelimsAvailable
                       ? `${prelimsTopics.length} Topics · ${
                           prelimsStats.accuracy === null
@@ -442,16 +453,20 @@ export default function ChapterDashboard() {
                   aria-selected={!isPrelims}
                   disabled={!mainsAvailable}
                   onClick={() => setActiveLevel("mains")}
-                  className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 px-4 py-3.5 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f8b] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 px-4 py-3.5 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${
                     !isPrelims
-                      ? "border-[#1f8f8b] bg-teal-50/80 text-teal-950 shadow-2xs"
+                      ? "border-[#354b9c] bg-[#354b9c] text-white shadow-sm"
                       : "border-transparent bg-transparent text-slate-700 hover:bg-slate-50"
                   }`}
                 >
                   <span className="text-sm font-extrabold tracking-wide sm:text-base">
                     {examLabel.toUpperCase()} MAINS
                   </span>
-                  <span className="text-xs font-medium text-slate-600">
+                  <span
+                    className={`text-xs font-medium ${
+                      !isPrelims ? "text-blue-100" : "text-slate-600"
+                    }`}
+                  >
                     {mainsAvailable
                       ? `${mainsTopics.length} Topics · ${
                           mainsStats.accuracy === null
@@ -467,34 +482,23 @@ export default function ChapterDashboard() {
                 </button>
               </div>
 
-              {/* Active Level Performance Card */}
+              {/* Active Level Performance Card (navy, like Home banner) */}
               {isCurrentLevelAvailable ? (
-                <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/5">
-                  {/* Colored top accent bar */}
-                  <div
-                    className={`h-1.5 w-full ${
-                      isPrelims ? "bg-[#354b9c]" : "bg-[#1f8f8b]"
-                    }`}
-                    aria-hidden="true"
-                  />
-
+                <section
+                  className="overflow-hidden rounded-2xl bg-[#17295c] bg-cover bg-center shadow-md shadow-slate-900/15"
+                  style={{ backgroundImage: `url(${heroBg})` }}
+                >
                   <div className="p-5 sm:p-7">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <span
-                          className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold tracking-[0.14em] ${
-                            isPrelims
-                              ? "border-blue-200/80 bg-[#ebf1fc] text-[#354b9c]"
-                              : "border-teal-200 bg-teal-50 text-[#1f8f8b]"
-                          }`}
-                        >
+                        <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-[0.14em] text-white">
                           {examLabel.toUpperCase()} {activeLevel.toUpperCase()} LEVEL
                         </span>
-                        <h2 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                        <h2 className="mt-3 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                           {chapter?.name} — {examLabel}{" "}
                           {isPrelims ? "Prelims" : "Mains"}
                         </h2>
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-slate-300">
                           Statistics and topics for {examLabel}{" "}
                           {isPrelims ? "Prelims" : "Mains"}.
                         </p>
@@ -503,11 +507,7 @@ export default function ChapterDashboard() {
                       <button
                         type="button"
                         onClick={openTopicsPage}
-                        className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none sm:w-auto sm:shrink-0 ${
-                          isPrelims
-                            ? "bg-[#354b9c] hover:bg-[#2c3f85] focus-visible:outline-[#354b9c]"
-                            : "bg-[#1f8f8b] hover:bg-[#197875] focus-visible:outline-[#1f8f8b]"
-                        }`}
+                        className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-teal-400/30 bg-[#3a7d8c] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#336e7b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 motion-reduce:transition-none sm:w-auto sm:shrink-0"
                       >
                         <span>View All {currentTopics.length} Topics</span>
                         <ArrowRight size={16} aria-hidden="true" />
@@ -520,13 +520,13 @@ export default function ChapterDashboard() {
                         icon={BookOpen}
                         label="Attempts"
                         value={formatNumber(currentStats.attemptsCount)}
-                        accentClass={isPrelims ? "text-[#354b9c]" : "text-[#1f8f8b]"}
+                        accentClass="text-[#354b9c]"
                       />
                       <MetricTile
                         icon={CheckCircle2}
                         label="Questions Solved"
                         value={formatNumber(currentStats.questionsAttempted)}
-                        accentClass={isPrelims ? "text-[#354b9c]" : "text-[#1f8f8b]"}
+                        accentClass="text-[#354b9c]"
                       />
                       <MetricTile
                         icon={Target}
@@ -536,7 +536,7 @@ export default function ChapterDashboard() {
                             ? "—"
                             : `${currentStats.accuracy}%`
                         }
-                        accentClass={isPrelims ? "text-[#354b9c]" : "text-[#1f8f8b]"}
+                        accentClass="text-[#354b9c]"
                         highlight={(currentStats.accuracy ?? 0) >= 75}
                       />
                       <MetricTile
@@ -547,20 +547,14 @@ export default function ChapterDashboard() {
                             ? "—"
                             : `${currentStats.avgTimePerQuestion}s`
                         }
-                        accentClass={isPrelims ? "text-[#354b9c]" : "text-[#1f8f8b]"}
+                        accentClass="text-[#354b9c]"
                       />
                     </div>
 
                     {/* Last Exam Score Strip */}
-                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-3.5">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/95 px-4 py-3.5">
                       <div className="flex min-w-0 items-center gap-3">
-                        <div
-                          className={`flex size-10 shrink-0 items-center justify-center rounded-xl border bg-white ${
-                            isPrelims
-                              ? "border-blue-200/80 text-[#354b9c]"
-                              : "border-teal-200/80 text-[#1f8f8b]"
-                          }`}
-                        >
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/80 bg-white text-[#354b9c]">
                           <Award size={18} aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
@@ -606,25 +600,15 @@ export default function ChapterDashboard() {
                 </div>
               )}
 
-              {/* Topics Preview */}
+              {/* Topics Preview: the whole card is clickable */}
               {isCurrentLevelAvailable && currentTopics.length > 0 && (
                 <section aria-labelledby="topics-preview-heading" className="pt-1">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <h3
-                      id="topics-preview-heading"
-                      className="text-lg font-extrabold tracking-tight text-slate-900"
-                    >
-                      {examLabel} {isPrelims ? "Prelims" : "Mains"} Topics Preview
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={openTopicsPage}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] motion-reduce:transition-none"
-                    >
-                      Open Full Topic Dashboard
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </button>
-                  </div>
+                  <h3
+                    id="topics-preview-heading"
+                    className="mb-4 text-lg font-extrabold tracking-tight text-slate-900"
+                  >
+                    {examLabel} {isPrelims ? "Prelims" : "Mains"} Topics Preview
+                  </h3>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                     {currentTopics.map((topic, idx) => (
@@ -632,23 +616,13 @@ export default function ChapterDashboard() {
                         key={topic.id}
                         type="button"
                         onClick={openTopicsPage}
-                        className={`group flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-sm shadow-slate-900/5 transition-all hover:-translate-y-0.5 hover:shadow-md hover:shadow-slate-900/10 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transform-none motion-reduce:transition-none ${
-                          isPrelims
-                            ? "hover:border-[#354b9c]/40 focus-visible:outline-[#354b9c]"
-                            : "hover:border-[#1f8f8b]/40 focus-visible:outline-[#1f8f8b]"
-                        }`}
+                        className={`group flex cursor-pointer items-center justify-between gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm shadow-slate-900/5 transition-all hover:-translate-y-0.5 hover:shadow-md hover:shadow-slate-900/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] motion-reduce:transform-none motion-reduce:transition-none ${cardAccent}`}
                       >
                         <div className="min-w-0">
                           <p className="text-[11px] font-bold tracking-[0.14em] text-slate-400">
                             TOPIC {String(idx + 1).padStart(2, "0")}
                           </p>
-                          <p
-                            className={`mt-1 truncate text-sm font-bold text-slate-900 transition-colors ${
-                              isPrelims
-                                ? "group-hover:text-[#354b9c]"
-                                : "group-hover:text-[#1f8f8b]"
-                            }`}
-                          >
+                          <p className="mt-1 truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-[#354b9c]">
                             {topic.name}
                           </p>
                           <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
@@ -663,13 +637,7 @@ export default function ChapterDashboard() {
                           </p>
                         </div>
 
-                        <span
-                          className={`flex size-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
-                            isPrelims
-                              ? "border-blue-200/80 bg-[#ebf1fc] text-[#354b9c] group-hover:border-[#354b9c] group-hover:bg-[#354b9c] group-hover:text-white"
-                              : "border-teal-200/80 bg-teal-50 text-[#1f8f8b] group-hover:border-[#1f8f8b] group-hover:bg-[#1f8f8b] group-hover:text-white"
-                          }`}
-                        >
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-blue-200/80 bg-[#ebf1fc] text-[#354b9c] transition-colors group-hover:border-[#354b9c] group-hover:bg-[#354b9c] group-hover:text-white">
                           <ArrowRight size={16} aria-hidden="true" />
                         </span>
                       </button>

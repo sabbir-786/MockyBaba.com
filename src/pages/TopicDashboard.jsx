@@ -21,6 +21,8 @@ import {
   getTopicsByChapterAndLevel,
   SUBJECT_META,
 } from "../services/topicService";
+import studyBg from "../assets/math-background.svg";
+import heroBg from "../assets/hero.svg";
 
 // Same key as ChapterDashboard, so both pages stay in step
 const EXAM_KEY = "bankExamTrack";
@@ -153,19 +155,11 @@ function TopicCardSkeleton() {
       {Array.from({ length: 6 }).map((_, index) => (
         <div
           key={index}
-          className="animate-pulse rounded-3xl border border-brand-navy/10 bg-white p-5 shadow-sm shadow-brand-navy/5 motion-reduce:animate-none"
+          className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5 shadow-sm motion-reduce:animate-none"
         >
-          <div className="flex items-center justify-between">
-            <div className="h-4 w-20 rounded-md bg-brand-soft" />
-            <div className="h-5 w-20 rounded-full bg-brand-soft" />
-          </div>
-          <div className="mt-4 h-6 w-3/4 rounded-md bg-brand-soft" />
-          <div className="mt-5 grid grid-cols-2 gap-2.5 rounded-2xl bg-brand-bg p-3.5">
-            {Array.from({ length: 6 }).map((__, i) => (
-              <div key={i} className="h-9 rounded-lg bg-brand-soft" />
-            ))}
-          </div>
-          <div className="mt-5 h-11 w-full rounded-xl bg-brand-soft" />
+          <div className="h-4 w-20 rounded-md bg-slate-100" />
+          <div className="mt-4 h-6 w-3/4 rounded-md bg-slate-100" />
+          <div className="mt-5 h-36 rounded-xl bg-slate-100" />
         </div>
       ))}
     </div>
@@ -181,6 +175,7 @@ export default function TopicDashboard() {
   const normalizedLevel =
     (level || "prelims").toLowerCase() === "mains" ? "mains" : "prelims";
   const isPrelims = normalizedLevel === "prelims";
+  const levelLabel = isPrelims ? "Prelims" : "Mains";
 
   const initialChapter = location.state?.chapter || null;
 
@@ -259,6 +254,12 @@ export default function TopicDashboard() {
   ).toLowerCase();
   const subjectName = SUBJECT_META[subjectId]?.name || subjectId;
 
+  // Same card colours as the Home page
+  const cardAccent =
+    subjectId === "aptitude"
+      ? "border-amber-200 hover:border-amber-400"
+      : "border-emerald-200 hover:border-emerald-400";
+
   const topicStatsMap = useMemo(
     () => buildTopicStatsMap(attempts, normalizedLevel),
     [attempts, normalizedLevel]
@@ -295,223 +296,242 @@ export default function TopicDashboard() {
     );
   }, [examTopics, searchTerm]);
 
-  return (
-    <div className="flex min-h-screen w-full flex-col bg-brand-bg font-sans text-brand-navy antialiased">
-      {/* Sticky Light Header */}
-      <header className="sticky top-0 z-40 border-b border-brand-navy/10 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75">
-        <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 2xl:px-12">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/chapter/${chapterId}`, {
-                  state: { subjectId, chapter },
-                })
-              }
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-brand-navy/10 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-brand-blue/30 hover:bg-brand-soft hover:text-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none sm:text-sm"
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">Chapter</span>
-            </button>
+  const openPractice = (topic) =>
+    navigate("/practice/setup", {
+      state: {
+        subjectId,
+        chapter,
+        topic,
+        examLevel: normalizedLevel,
+        track: exam,
+      },
+    });
 
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="truncate text-xs font-semibold text-slate-500">
-                  {subjectName}
-                </span>
-                <span
-                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] ${
-                    isPrelims
-                      ? "border-brand-blue/20 bg-brand-soft text-brand-blue"
-                      : "border-violet-200 bg-violet-50 text-violet-700"
+  return (
+    <div className="relative flex min-h-screen min-h-dvh w-full flex-col bg-[#f6f8fc] font-sans text-slate-900 antialiased">
+      {/* Fixed, softly blurred study background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -inset-2 z-0 bg-cover bg-center bg-no-repeat opacity-70 blur-[2px]"
+        style={{ backgroundImage: `url(${studyBg})` }}
+      />
+
+      <div className="relative z-10 flex min-h-screen min-h-dvh w-full flex-col">
+        {/* Sticky Header */}
+        <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+          <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 2xl:px-12">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(`/chapter/${chapterId}`, {
+                    state: { subjectId, chapter },
+                  })
+                }
+                aria-label="Back to chapter"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-[#354b9c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] sm:text-sm"
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span className="hidden sm:inline">Chapter</span>
+              </button>
+
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-bold tracking-[0.14em] text-[#354b9c]">
+                  {subjectName.toUpperCase()}
+                </p>
+                <h1 className="truncate text-base font-extrabold tracking-tight sm:text-lg">
+                  {chapter?.name || "Topics"}
+                </h1>
+              </div>
+            </div>
+
+            {/* CLERK | PO Switch */}
+            <div
+              role="group"
+              aria-label="Target exam"
+              className="relative grid w-40 shrink-0 grid-cols-2 rounded-full border border-slate-200 bg-slate-100 p-1 shadow-inner sm:w-48"
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full shadow-md transition-all duration-300 ease-out motion-reduce:transition-none ${
+                  exam === "po"
+                    ? "translate-x-full bg-[#354b9c]"
+                    : "translate-x-0 bg-[#1f8f8b]"
+                }`}
+              />
+              {EXAMS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={exam === id}
+                  onClick={() => setExam(id)}
+                  className={`relative z-10 cursor-pointer rounded-full py-2 text-sm font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-[#354b9c] ${
+                    exam === id
+                      ? "text-white"
+                      : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  {examLabel.toUpperCase()} {normalizedLevel.toUpperCase()}
-                </span>
-              </div>
-              <h1 className="mt-0.5 truncate text-base font-extrabold tracking-tight text-brand-navy sm:text-lg">
-                {chapter?.name || "Topics"} — {isPrelims ? "Prelims" : "Mains"}
-              </h1>
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
+        </header>
 
-          {/* CLERK | PO Selector */}
-          <div
-            role="group"
-            aria-label="Target exam"
-            className="flex shrink-0 gap-1 rounded-xl border border-brand-navy/10 bg-white p-1"
-          >
-            {EXAMS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={exam === id}
-                onClick={() => setExam(id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-brand-blue sm:text-sm ${
-                  exam === id
-                    ? "bg-brand-blue text-white"
-                    : "text-slate-600 hover:bg-brand-soft"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="w-full min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8 2xl:px-12">
-        {loadError && (
-          <div
-            role="alert"
-            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-          >
-            <span>Could not load topics and performance stats. Please try again.</span>
-            <button
-              type="button"
-              onClick={() => setReloadKey((k) => k + 1)}
-              className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 hover:text-amber-700"
+        {/* Main Content */}
+        <main className="w-full min-w-0 flex-1 px-4 pb-12 pt-5 sm:px-6 sm:pt-6 lg:px-8 2xl:px-12">
+          {loadError && (
+            <div
+              role="alert"
+              className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
             >
-              <RefreshCw size={15} aria-hidden="true" /> Retry
-            </button>
-          </div>
-        )}
-
-        {/* Section Header + Search */}
-        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p
-              className={`text-[11px] font-bold tracking-[0.16em] ${
-                isPrelims ? "text-brand-blue" : "text-violet-600"
-              }`}
-            >
-              {examLabel.toUpperCase()} {isPrelims ? "PRELIMS" : "MAINS"} PRACTICE
-            </p>
-            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-brand-navy">
-              Topic-Wise Dashboard
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              {formatNumber(examTopics.length)} topics available for {examLabel}{" "}
-              {isPrelims ? "Prelims" : "Mains"}. Select a topic to configure
-              practice.
-            </p>
-          </div>
-
-          <div className="relative w-full sm:w-72">
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search topics..."
-              aria-label="Search topics"
-              className="w-full rounded-xl border border-brand-navy/10 bg-white py-2.5 pl-10 pr-9 text-sm text-brand-navy placeholder:text-slate-400 shadow-2xs transition-colors focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
-            />
-            {searchTerm && (
+              <span>
+                Could not load topics and performance stats. Please try again.
+              </span>
               <button
                 type="button"
-                onClick={() => setSearchTerm("")}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-brand-soft hover:text-brand-blue"
+                onClick={() => setReloadKey((k) => k + 1)}
+                className="inline-flex cursor-pointer items-center gap-1.5 font-semibold underline underline-offset-4"
               >
-                <X size={14} aria-hidden="true" />
+                <RefreshCw size={15} aria-hidden="true" /> Retry
               </button>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
 
-        {/* Legend + last practiced reminder */}
-        {!loading && examTopics.length > 0 && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-brand-navy/10 bg-white px-4 py-3 text-xs shadow-sm shadow-brand-navy/5">
-            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-slate-600">
-              <li className="flex items-center gap-2">
-                <span className="size-3 rounded-full border border-brand-navy/15 bg-white" aria-hidden="true" />
-                Not attempted
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="size-3 rounded-full border border-emerald-300 bg-emerald-100" aria-hidden="true" />
-                Attempted
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="size-3 rounded-full border border-amber-400 bg-amber-200" aria-hidden="true" />
-                Last practiced
-              </li>
-            </ul>
-
-            {lastPracticed && (
-              <p className="flex min-w-0 items-center gap-2 font-medium text-amber-800">
-                <History size={14} className="shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  Last practiced: <strong>{lastPracticed.topic.name}</strong> ·{" "}
-                  {formatAttemptDate(lastPracticed.ms)}
-                </span>
+          {/* Navy banner + Search (like Home) */}
+          <section
+            className="mb-5 flex flex-col gap-4 rounded-2xl bg-[#17295c] bg-cover bg-center px-5 py-6 text-white shadow-md shadow-slate-900/15 sm:flex-row sm:items-center sm:justify-between sm:px-8"
+            style={{ backgroundImage: `url(${heroBg})` }}
+          >
+            <div className="min-w-0">
+              <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-[0.14em]">
+                {examLabel.toUpperCase()} {levelLabel.toUpperCase()} PRACTICE
+              </span>
+              <h2 className="mt-3 text-2xl font-extrabold tracking-tight">
+                Topic-Wise Dashboard
+              </h2>
+              <p className="mt-1 text-sm text-slate-300">
+                {formatNumber(examTopics.length)} topics for {examLabel}{" "}
+                {levelLabel}. Tap a card to configure practice.
               </p>
-            )}
-          </div>
-        )}
+            </div>
 
-        {/* Topics Grid */}
-        {loading ? (
-          <TopicCardSkeleton />
-        ) : filteredTopics.length === 0 ? (
-          <div className="rounded-3xl border border-brand-navy/10 bg-white px-6 py-12 text-center shadow-sm shadow-brand-navy/5">
-            <p className="text-sm font-medium text-slate-600">
+            <div className="relative w-full shrink-0 sm:w-72">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search topics..."
+                aria-label="Search topics"
+                className="w-full rounded-xl border border-white/20 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-300"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-slate-400 hover:text-[#354b9c]"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Legend + last practiced reminder */}
+          {!loading && examTopics.length > 0 && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs shadow-sm">
+              <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-slate-600">
+                {[
+                  ["border-slate-300 bg-white", "Not attempted"],
+                  ["border-emerald-300 bg-emerald-100", "Attempted"],
+                  ["border-amber-400 bg-amber-200", "Last practiced"],
+                ].map(([dot, label]) => (
+                  <li key={label} className="flex items-center gap-2">
+                    <span
+                      className={`size-3 rounded-full border ${dot}`}
+                      aria-hidden="true"
+                    />
+                    {label}
+                  </li>
+                ))}
+              </ul>
+
+              {lastPracticed && (
+                <p className="flex min-w-0 items-center gap-2 font-medium text-amber-800">
+                  <History size={14} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    Last practiced:{" "}
+                    <strong>{lastPracticed.topic.name}</strong> ·{" "}
+                    {formatAttemptDate(lastPracticed.ms)}
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Topics Grid */}
+          {loading ? (
+            <TopicCardSkeleton />
+          ) : filteredTopics.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-600 shadow-sm">
               {searchTerm
                 ? `No topics found matching "${searchTerm}".`
-                : `No topics configured for ${examLabel} ${normalizedLevel.toUpperCase()} yet.`}
-            </p>
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-brand-blue/20 bg-brand-soft px-4 py-2 text-xs font-semibold text-brand-blue transition-colors hover:bg-brand-blue hover:text-white motion-reduce:transition-none"
-              >
-                Clear search
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {filteredTopics.map((topic) => {
-              const stats = topicStatsMap.get(topic.id) || EMPTY_TOPIC_STATS;
-              const topicNum = String(examTopics.indexOf(topic) + 1).padStart(2, "0");
-              const isAttempted = stats.attemptsCount > 0;
-              const isLast = lastPracticed?.topic.id === topic.id;
+                : `No topics configured for ${examLabel} ${levelLabel} yet.`}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {filteredTopics.map((topic) => {
+                const stats =
+                  topicStatsMap.get(topic.id) || EMPTY_TOPIC_STATS;
+                const topicNum = String(
+                  examTopics.indexOf(topic) + 1
+                ).padStart(2, "0");
+                const isAttempted = stats.attemptsCount > 0;
+                const isLast = lastPracticed?.topic.id === topic.id;
 
-              const cardTone = isLast
-                ? "border-amber-300 bg-amber-50/60 ring-2 ring-amber-200 hover:border-amber-400 hover:shadow-amber-200/50"
-                : isAttempted
-                  ? "border-emerald-200 bg-emerald-50/40 hover:border-emerald-300 hover:shadow-emerald-200/40"
-                  : "border-brand-navy/10 bg-white hover:border-brand-blue/40 hover:shadow-brand-blue/10";
+                const cardTone = isLast
+                  ? "border-amber-400 bg-amber-50 ring-2 ring-amber-200"
+                  : isAttempted
+                    ? "border-emerald-300 bg-emerald-50"
+                    : `bg-white ${cardAccent}`;
 
-              const panelTone = isLast
-                ? "border-amber-100 bg-white/80"
-                : isAttempted
-                  ? "border-emerald-100 bg-white/80"
-                  : "border-brand-navy/5 bg-brand-bg";
+                const metrics = [
+                  [CheckCircle2, "Attempted", `${formatNumber(stats.questionsAttempted)} Qs`],
+                  [Calendar, "Last Attempt", stats.lastAttemptDate],
+                  [Award, "Last Score", stats.lastAttemptScore],
+                  [
+                    Target,
+                    "Last Accuracy",
+                    stats.lastAttemptAccuracy !== null
+                      ? `${stats.lastAttemptAccuracy}%`
+                      : "—",
+                  ],
+                  [
+                    Clock,
+                    "Avg Time / Q",
+                    stats.avgTimePerQuestion !== null
+                      ? `${stats.avgTimePerQuestion}s`
+                      : "—",
+                  ],
+                  [Award, "Best Score", stats.bestScore],
+                ];
 
-              return (
-                <article
-                  key={topic.id}
-                  className={`group flex flex-col justify-between rounded-3xl border p-5 shadow-sm shadow-brand-navy/5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none ${cardTone}`}
-                >
-                  <div>
-                    {/* Header Row */}
+                return (
+                  <article
+                    key={topic.id}
+                    className={`group relative rounded-2xl border p-5 shadow-sm shadow-slate-900/5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none ${cardTone}`}
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-[11px] font-bold tracking-[0.14em] ${
-                          isPrelims ? "text-brand-blue" : "text-violet-600"
-                        }`}
-                      >
+                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#354b9c]">
                         TOPIC {topicNum}
                       </span>
-
-                      <span className="inline-flex items-center gap-1 rounded-full border border-brand-navy/10 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
                         <Timer size={12} className="text-slate-400" aria-hidden="true" />
                         {topic.defaultTimePerQuestionSeconds
                           ? `${topic.defaultTimePerQuestionSeconds}s / Q`
@@ -519,137 +539,59 @@ export default function TopicDashboard() {
                       </span>
                     </div>
 
-                    {/* Status badge */}
-                    <div className="mt-3 min-h-6">
-                      {isLast ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                          <History size={12} aria-hidden="true" />
-                          Last practiced
-                        </span>
-                      ) : isAttempted ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                          <CheckCircle2 size={12} aria-hidden="true" />
-                          Attempted · {formatNumber(stats.attemptsCount)}×
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center rounded-full border border-brand-navy/10 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-500">
-                          Not attempted
-                        </span>
-                      )}
+                    <div className="mt-3 flex items-start justify-between gap-3">
+                      <h3 className="text-lg font-extrabold tracking-tight">
+                        {topic.name}
+                      </h3>
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#ebf1fc] text-[#354b9c] transition-colors group-hover:bg-[#354b9c] group-hover:text-white">
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </span>
                     </div>
 
-                    {/* Topic Name */}
-                    <h3 className="mt-2 text-lg font-extrabold tracking-tight text-brand-navy">
-                      {topic.name}
-                    </h3>
-
-                    {/* Metrics Grid */}
-                    <div
-                      className={`mt-4 grid grid-cols-2 gap-3 rounded-2xl border p-3.5 text-xs ${panelTone}`}
+                    <p
+                      className={`mt-1 text-[11px] font-bold ${
+                        isLast
+                          ? "text-amber-800"
+                          : isAttempted
+                            ? "text-emerald-700"
+                            : "text-slate-500"
+                      }`}
                     >
-                      <div>
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <CheckCircle2 size={12} className="text-slate-400" aria-hidden="true" />
-                          Attempted
-                        </span>
-                        <strong className="mt-0.5 block text-sm font-extrabold tabular-nums text-brand-navy">
-                          {formatNumber(stats.questionsAttempted)} Qs
-                        </strong>
-                      </div>
+                      {isLast
+                        ? "Last practiced"
+                        : isAttempted
+                          ? `Attempted · ${formatNumber(stats.attemptsCount)}×`
+                          : "Not attempted"}
+                    </p>
 
-                      <div>
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <Calendar size={12} className="text-slate-400" aria-hidden="true" />
-                          Last Attempt
-                        </span>
-                        <strong className="mt-0.5 block truncate text-xs font-bold text-slate-800 sm:text-sm">
-                          {stats.lastAttemptDate}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span className="block text-slate-500">Last Score</span>
-                        <strong className="mt-0.5 block text-sm font-extrabold tabular-nums text-brand-navy">
-                          {stats.lastAttemptScore}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <Target size={12} className="text-slate-400" aria-hidden="true" />
-                          Last Accuracy
-                        </span>
-                        <strong
-                          className={`mt-0.5 block text-sm font-extrabold tabular-nums ${
-                            stats.lastAttemptAccuracy !== null &&
-                            stats.lastAttemptAccuracy >= 75
-                              ? "text-emerald-600"
-                              : "text-brand-navy"
-                          }`}
-                        >
-                          {stats.lastAttemptAccuracy !== null
-                            ? `${stats.lastAttemptAccuracy}%`
-                            : "—"}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <Clock size={12} className="text-slate-400" aria-hidden="true" />
-                          Avg Time / Q
-                        </span>
-                        <strong className="mt-0.5 block text-sm font-extrabold tabular-nums text-brand-navy">
-                          {stats.avgTimePerQuestion !== null
-                            ? `${stats.avgTimePerQuestion}s`
-                            : "—"}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <Award size={12} className="text-slate-400" aria-hidden="true" />
-                          Best Score
-                        </span>
-                        <strong
-                          className={`mt-0.5 block text-sm font-extrabold tabular-nums ${
-                            isPrelims ? "text-brand-blue" : "text-violet-700"
-                          }`}
-                        >
-                          {stats.bestScore}
-                        </strong>
-                      </div>
+                    <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200/70 pt-4 text-xs">
+                      {metrics.map(([Icon, label, value]) => (
+                        <div key={label}>
+                          <span className="flex items-center gap-1 text-slate-500">
+                            <Icon size={12} className="text-slate-400" aria-hidden="true" />
+                            {label}
+                          </span>
+                          <strong className="mt-0.5 block truncate text-sm font-extrabold tabular-nums">
+                            {value}
+                          </strong>
+                        </div>
+                      ))}
                     </div>
-                  </div>
 
-                  {/* Action Button */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate("/practice/setup", {
-                        state: {
-                          subjectId,
-                          chapter,
-                          topic,
-                          examLevel: normalizedLevel,
-                          track: exam,
-                        },
-                      })
-                    }
-                    className={`mt-5 flex w-full items-center justify-between rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none ${
-                      isPrelims
-                        ? "border-brand-blue/20 bg-brand-soft text-brand-blue hover:border-brand-blue hover:bg-brand-blue hover:text-white focus-visible:outline-brand-blue"
-                        : "border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-600 hover:bg-violet-600 hover:text-white focus-visible:outline-violet-600"
-                    }`}
-                  >
-                    <span>Configure &amp; Practice</span>
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </button>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </main>
+                    {/* Invisible button that makes the whole card clickable */}
+                    <button
+                      type="button"
+                      onClick={() => openPractice(topic)}
+                      aria-label={`Configure and practice ${topic.name}`}
+                      className="absolute inset-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c]"
+                    />
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

@@ -19,18 +19,26 @@ import {
   getTopicsByChapterAndLevel,
 } from "../services/topicService";
 import { mockSession, saveSession } from "../utils/mockSession.js";
+import studyBg from "../assets/math-background.svg";
+import heroBg from "../assets/hero.svg";
 
-const inputClass =
-  "w-full rounded-xl border border-brand-navy/10 bg-white px-3.5 py-2.5 text-sm text-brand-navy placeholder:text-slate-400 shadow-2xs transition-colors focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/20 disabled:cursor-not-allowed disabled:bg-brand-bg disabled:text-slate-400";
+const focusClass =
+  "focus:border-[#354b9c] focus:outline-none focus:ring-2 focus:ring-[#354b9c]/20";
+
+const inputClass = `w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 ${focusClass}`;
+
+const rangeClass = `w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-3 text-center text-xl font-extrabold tabular-nums text-slate-900 transition-colors focus:bg-white ${focusClass}`;
 
 const cardClass =
-  "rounded-3xl border border-brand-navy/10 bg-white p-5 shadow-sm shadow-brand-navy/5 sm:p-6";
+  "flex h-full min-w-0 flex-col rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-sm shadow-slate-900/5 backdrop-blur-sm";
 
 const iconBoxClass =
-  "flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-blue";
+  "flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ebf1fc] text-[#354b9c]";
+
+const labelClass = "mb-1 block text-xs font-semibold text-slate-600";
 
 const headerButtonClass =
-  "inline-flex items-center gap-1.5 rounded-xl border border-brand-navy/10 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-brand-blue/30 hover:bg-brand-soft hover:text-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none sm:text-sm";
+  "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-[#354b9c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c] sm:text-sm";
 
 export default function PracticeSetup() {
   const navigate = useNavigate();
@@ -234,7 +242,7 @@ export default function PracticeSetup() {
       endQuestion: end,
       timeLimitMins,
       timerMode,
-      reattemptId, // Attached to overwrite previous attempt document on submit
+      reattemptId,
       meta: {
         subjectId,
         subjectName: SUBJECT_META[subjectId]?.name || subjectId,
@@ -254,151 +262,164 @@ export default function PracticeSetup() {
   };
 
   const bookSetFields = (
-    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <div>
-        <label
-          htmlFor="book"
-          className="mb-1.5 block text-xs font-semibold text-slate-600"
-        >
-          Book <span className="font-normal text-slate-400">(optional)</span>
-        </label>
-        <input
-          id="book"
-          type="text"
-          className={inputClass}
-          placeholder="e.g. Kiran"
-          value={bookName}
-          onChange={(e) => setBookName(e.target.value)}
-        />
-      </div>
-      <div>
-        <label
-          htmlFor="setName"
-          className="mb-1.5 block text-xs font-semibold text-slate-600"
-        >
-          Set <span className="font-normal text-slate-400">(optional)</span>
-        </label>
-        <input
-          id="setName"
-          type="text"
-          className={inputClass}
-          placeholder="e.g. Set 12"
-          value={setName}
-          onChange={(e) => setSetName(e.target.value)}
-        />
-      </div>
+    <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3">
+      {[
+        ["book", "Book", "e.g. Kiran", bookName, setBookName],
+        ["setName", "Set", "e.g. Set 12", setName, setSetName],
+      ].map(([id, label, placeholder, value, onChange]) => (
+        <div key={id}>
+          <label htmlFor={id} className={labelClass}>
+            {label}{" "}
+            <span className="font-normal text-slate-400">(opt.)</span>
+          </label>
+          <input
+            id={id}
+            type="text"
+            className={inputClass}
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </div>
+      ))}
     </div>
   );
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-brand-bg font-sans text-brand-navy antialiased">
-      {/* Sticky Light Header with Back & Home */}
-      <header className="sticky top-0 z-40 border-b border-brand-navy/10 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75">
-        <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 2xl:px-12">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className={headerButtonClass}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span>Back</span>
-            </button>
+    <div className="relative flex min-h-dvh w-full flex-col bg-[#f6f8fc] font-sans text-slate-900 antialiased">
+      {/* Fixed, softly blurred study background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -inset-2 z-0 bg-cover bg-center bg-no-repeat opacity-70 blur-[2px]"
+        style={{ backgroundImage: `url(${studyBg})` }}
+      />
 
-            <button
-              type="button"
-              onClick={() => navigate("/")}
-              className={headerButtonClass}
-            >
-              <Home size={16} aria-hidden="true" />
-              <span>Home</span>
-            </button>
+      <div className="relative z-10 flex min-h-dvh w-full flex-col">
+        {/* Top bar */}
+        <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+          <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8 2xl:px-12">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className={headerButtonClass}
+              >
+                <ArrowLeft size={15} aria-hidden="true" />
+                <span>Back</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/")}
+                className={headerButtonClass}
+              >
+                <Home size={15} aria-hidden="true" />
+                <span>Home</span>
+              </button>
+            </div>
+            <span className="truncate text-sm font-extrabold tracking-tight text-[#17295c]">
+              MockBaba
+            </span>
           </div>
+        </header>
 
-          <span className="truncate text-sm font-extrabold tracking-tight text-brand-navy">
-            MockBaba
-          </span>
-        </div>
-      </header>
+        <main className="mx-auto flex w-full min-w-0 max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
+          {/* Compact Navy Banner with Live Summary Pills */}
+          <section
+            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#17295c] bg-cover bg-center px-5 py-4 text-white shadow-md shadow-slate-900/15 sm:px-7"
+            style={{ backgroundImage: `url(${heroBg})` }}
+          >
+            <div>
+              <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.14em]">
+                CONFIGURE SESSION
+              </span>
+              <h1 className="mt-1.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+                Practice Setup
+              </h1>
+              <p className="text-xs text-slate-300 sm:text-sm">
+                Pick your topic, set the question range, and launch.
+              </p>
+            </div>
 
-      <main className="w-full min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8 2xl:px-12">
-        {/* Page Heading */}
-        <div className="mb-6">
-          <p className="text-[11px] font-bold tracking-[0.16em] text-brand-blue">
-            CONFIGURE SESSION
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-brand-navy sm:text-3xl">
-            Practice Setup
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Set the question range from your book and start.
-          </p>
-        </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 tabular-nums backdrop-blur-sm">
+                {rangeValid ? `${total} Qs (Q${start}–${end})` : "0 Qs"}
+              </span>
+              <span className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 tabular-nums backdrop-blur-sm">
+                {timeLimitMins > 0 ? `${timeLimitMins} min` : "No time limit"}
+              </span>
+            </div>
+          </section>
 
-        <div className="space-y-5">
-          {/* REATTEMPT BANNER */}
+          {/* Reattempt Notice */}
           {reattemptId && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-900 shadow-2xs"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex items-center gap-2.5">
                 <RotateCcw
-                  size={17}
-                  className="mt-0.5 shrink-0 text-amber-600"
+                  size={16}
+                  className="shrink-0 text-amber-600"
                   aria-hidden="true"
                 />
-                <div>
-                  <p className="font-bold">Reattempting previous set</p>
-                  <p className="text-xs text-amber-800/90">
-                    Book, set, and question range are prefilled. Submitting will
-                    overwrite and replace your previous score.
-                  </p>
-                </div>
+                <p className="text-xs sm:text-sm">
+                  <strong className="font-bold">Reattempting previous set:</strong>{" "}
+                  Submitting will replace your previous score.
+                </p>
               </div>
-
               <button
                 type="button"
                 onClick={() => setReattemptId(null)}
-                className="shrink-0 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-800 shadow-2xs transition-colors hover:bg-amber-100 motion-reduce:transition-none"
+                className="shrink-0 cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
               >
                 Keep old score instead
               </button>
             </div>
           )}
 
-          {/* Two columns on large screens: topic + range | timer + start */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start lg:gap-6">
-            {/* LEFT COLUMN */}
-            <div className="min-w-0 space-y-5">
-              {/* WHAT */}
-              {locked ? (
-                <section className={cardClass}>
-                  <div className="flex items-center gap-3">
-                    <span className={iconBoxClass}>
-                      <BookOpen size={19} aria-hidden="true" />
-                    </span>
-                    <h2 className="text-base font-extrabold text-brand-navy">
-                      Selected Topic
+          {/* ALL 3 SETUP CARDS IN ONE HORIZONTAL ROW */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:items-stretch">
+            {/* STEP 1: TOPIC & SOURCE */}
+            <section className={cardClass}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className={iconBoxClass}>
+                    <BookOpen size={18} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
+                      {locked ? "Selected Topic" : "Topic & Source"}
                     </h2>
+                    <p className="text-[11px] text-slate-500">
+                      {locked
+                        ? "Locked from dashboard"
+                        : "Select topic for auto time & range"}
+                    </p>
                   </div>
+                </div>
+                <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-500">
+                  01
+                </span>
+              </div>
 
-                  <div className="mt-4 rounded-2xl border border-brand-navy/5 bg-brand-bg p-4">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+              {locked ? (
+                <div className="mt-4 flex flex-1 flex-col">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500">
                       <span>{SUBJECT_META[subjectId]?.name || subjectId}</span>
                       <span aria-hidden="true">·</span>
                       <span>{chapter?.name || chapterId}</span>
                       <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-[0.1em] ${
                           isMains
-                            ? "border-violet-200 bg-violet-50 text-violet-700"
-                            : "border-brand-blue/20 bg-brand-soft text-brand-blue"
+                            ? "bg-teal-50 text-[#1f8f8b]"
+                            : "bg-[#ebf1fc] text-[#354b9c]"
                         }`}
                       >
                         {isMains ? "MAINS" : "PRELIMS"}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-lg font-extrabold tracking-tight text-brand-navy">
+                    <p className="mt-1.5 text-base font-extrabold tracking-tight text-slate-900">
                       {selectedTopic?.name || "Topic"}
                     </p>
                   </div>
@@ -406,37 +427,19 @@ export default function PracticeSetup() {
                   <button
                     type="button"
                     onClick={() => navigate(-1)}
-                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-blue transition-colors hover:text-brand-navy motion-reduce:transition-none"
+                    className="mt-2.5 inline-flex w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#354b9c] hover:underline"
                   >
-                    <ArrowLeft size={14} aria-hidden="true" />
+                    <ArrowLeft size={13} aria-hidden="true" />
                     <span>Choose another topic</span>
                   </button>
 
-                  {bookSetFields}
-                </section>
+                  <div className="mt-auto">{bookSetFields}</div>
+                </div>
               ) : (
-                <section className={cardClass}>
-                  <div className="flex items-center gap-3">
-                    <span className={iconBoxClass}>
-                      <BookOpen size={19} aria-hidden="true" />
-                    </span>
+                <div className="mt-4 flex flex-1 flex-col">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <h2 className="text-base font-extrabold text-brand-navy">
-                        What are you practising?
-                      </h2>
-                      <p className="text-xs text-slate-500">
-                        Topic select karoge to time aur next question range apne
-                        aap suggest hoga.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="subject"
-                        className="mb-1.5 block text-xs font-semibold text-slate-600"
-                      >
+                      <label htmlFor="subject" className={labelClass}>
                         Subject
                       </label>
                       <select
@@ -452,12 +455,8 @@ export default function PracticeSetup() {
                         ))}
                       </select>
                     </div>
-
                     <div>
-                      <label
-                        htmlFor="level"
-                        className="mb-1.5 block text-xs font-semibold text-slate-600"
-                      >
+                      <label htmlFor="level" className={labelClass}>
                         Level
                       </label>
                       <select
@@ -472,12 +471,9 @@ export default function PracticeSetup() {
                     </div>
                   </div>
 
-                  <div className="mt-3 space-y-3">
+                  <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
                     <div>
-                      <label
-                        htmlFor="chapter"
-                        className="mb-1.5 block text-xs font-semibold text-slate-600"
-                      >
+                      <label htmlFor="chapter" className={labelClass}>
                         Chapter
                       </label>
                       <select
@@ -494,12 +490,8 @@ export default function PracticeSetup() {
                         ))}
                       </select>
                     </div>
-
                     <div>
-                      <label
-                        htmlFor="topic"
-                        className="mb-1.5 block text-xs font-semibold text-slate-600"
-                      >
+                      <label htmlFor="topic" className={labelClass}>
                         Topic
                       </label>
                       <select
@@ -519,50 +511,56 @@ export default function PracticeSetup() {
                     </div>
                   </div>
 
-                  {bookSetFields}
-                </section>
+                  <div className="mt-auto">{bookSetFields}</div>
+                </div>
               )}
+            </section>
 
-              {/* QUESTION RANGE */}
-              <section className={cardClass}>
-                <div className="flex items-center gap-3">
+            {/* STEP 2: QUESTION RANGE */}
+            <section className={cardClass}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
                   <span className={iconBoxClass}>
-                    <Hash size={19} aria-hidden="true" />
+                    <Hash size={18} aria-hidden="true" />
                   </span>
                   <div>
-                    <h2 className="text-base font-extrabold text-brand-navy">
+                    <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
                       Question Range
                     </h2>
-                    <p className="text-xs text-slate-500">
-                      Enter the first and last question numbers from your book.
+                    <p className="text-[11px] text-slate-500">
+                      First &amp; last question from your book
                     </p>
                   </div>
                 </div>
+                <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-500">
+                  02
+                </span>
+              </div>
 
+              <div className="mt-4 flex flex-1 flex-col gap-3.5">
                 {progress && !reattemptId && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-blue/20 bg-brand-soft/70 px-4 py-3 text-xs text-brand-navy">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-[#ebf1fc] px-3.5 py-2.5 text-xs">
                     <div className="flex items-start gap-2">
                       <Sparkles
-                        size={15}
-                        className="mt-0.5 shrink-0 text-brand-blue"
+                        size={14}
+                        className="mt-0.5 shrink-0 text-[#354b9c]"
                         aria-hidden="true"
                       />
-                      <div className="leading-5">
-                        <span>
-                          Last practised:{" "}
-                          <strong className="font-bold">
+                      <div className="leading-4">
+                        <span className="block text-slate-600">
+                          Last:{" "}
+                          <strong className="text-slate-900">
                             Q{progress.lastStart}–{progress.lastEnd}
                           </strong>
                         </span>
-                        <span className="block">
-                          Next suggested:{" "}
-                          <strong className="font-bold">
+                        <span className="block text-slate-600">
+                          Next:{" "}
+                          <strong className="text-[#354b9c]">
                             Q{progress.nextStart}–{progress.nextEnd}
                           </strong>
                         </span>
                       </div>
                     </div>
-
                     <button
                       type="button"
                       onClick={() => {
@@ -570,20 +568,17 @@ export default function PracticeSetup() {
                         setEndQ(String(progress.size));
                         setRangeTouched(true);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-brand-blue/20 bg-white px-3 py-1.5 text-xs font-semibold text-brand-blue shadow-2xs transition-colors hover:border-brand-blue hover:bg-brand-soft motion-reduce:transition-none"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#354b9c] hover:border-[#354b9c]"
                     >
-                      <RotateCcw size={13} aria-hidden="true" />
+                      <RotateCcw size={12} aria-hidden="true" />
                       <span>Q1 se</span>
                     </button>
                   </div>
                 )}
 
-                <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-end gap-3">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2.5">
                   <div>
-                    <label
-                      htmlFor="startQ"
-                      className="mb-1.5 block text-xs font-semibold text-slate-600"
-                    >
+                    <label htmlFor="startQ" className={labelClass}>
                       Start
                     </label>
                     <input
@@ -591,7 +586,7 @@ export default function PracticeSetup() {
                       type="number"
                       min="1"
                       inputMode="numeric"
-                      className="w-full rounded-xl border border-brand-navy/10 bg-white px-3 py-3 text-center text-lg font-extrabold tabular-nums text-brand-navy shadow-2xs transition-colors focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
+                      className={rangeClass}
                       value={startQ}
                       onChange={(e) => {
                         setStartQ(e.target.value);
@@ -599,16 +594,11 @@ export default function PracticeSetup() {
                       }}
                     />
                   </div>
-
-                  <span className="pb-3.5 text-xs font-bold tracking-widest text-slate-400">
+                  <span className="pb-4 text-[11px] font-bold tracking-widest text-slate-400">
                     TO
                   </span>
-
                   <div>
-                    <label
-                      htmlFor="endQ"
-                      className="mb-1.5 block text-xs font-semibold text-slate-600"
-                    >
+                    <label htmlFor="endQ" className={labelClass}>
                       End
                     </label>
                     <input
@@ -616,7 +606,7 @@ export default function PracticeSetup() {
                       type="number"
                       min="1"
                       inputMode="numeric"
-                      className="w-full rounded-xl border border-brand-navy/10 bg-white px-3 py-3 text-center text-lg font-extrabold tabular-nums text-brand-navy shadow-2xs transition-colors focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
+                      className={rangeClass}
                       value={endQ}
                       onChange={(e) => {
                         setEndQ(e.target.value);
@@ -627,76 +617,83 @@ export default function PracticeSetup() {
                 </div>
 
                 <div
-                  className={`mt-4 rounded-xl border px-3.5 py-2.5 text-center text-xs font-bold ${
+                  className={`mt-auto rounded-xl border px-3.5 py-2.5 text-center text-xs font-bold tabular-nums ${
                     rangeHasOrderError
                       ? "border-rose-200 bg-rose-50 text-rose-700"
-                      : "border-brand-navy/10 bg-brand-bg text-brand-navy"
+                      : "border-slate-200 bg-slate-50 text-slate-900"
                   }`}
                 >
                   {totalText}
                 </div>
-              </section>
-            </div>
+              </div>
+            </section>
 
-            {/* RIGHT COLUMN */}
-            <div className="min-w-0 space-y-5">
-              {/* TIMER */}
-              <section className={cardClass}>
-                <div className="flex items-center gap-3">
+            {/* STEP 3: TIMER & LAUNCH */}
+            <section className={cardClass}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
                   <span className={iconBoxClass}>
-                    <Timer size={19} aria-hidden="true" />
+                    <Timer size={18} aria-hidden="true" />
                   </span>
-                  <h2 className="text-base font-extrabold text-brand-navy">
-                    Timer
-                  </h2>
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
+                      Timer &amp; Launch
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      Set pace and start practice
+                    </p>
+                  </div>
                 </div>
+                <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-500">
+                  03
+                </span>
+              </div>
 
+              <div className="mt-4 flex flex-1 flex-col gap-3.5">
                 <div
                   role="group"
                   aria-label="Timer mode"
-                  className="mt-4 grid grid-cols-3 gap-1.5 rounded-xl bg-brand-bg p-1 ring-1 ring-brand-navy/5"
+                  className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
                 >
                   {[
                     ["suggested", "Suggested"],
                     ["manual", "Manual"],
                     ["none", "No limit"],
-                  ].map(([key, label]) => {
-                    const active = effectiveMode === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        disabled={key === "suggested" && !suggestedMins}
-                        onClick={() => setTimeMode(key)}
-                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none sm:text-sm ${
-                          active
-                            ? "bg-white text-brand-blue shadow-sm ring-1 ring-brand-blue/15"
-                            : "text-slate-600 hover:bg-brand-soft hover:text-brand-navy"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={effectiveMode === key}
+                      disabled={key === "suggested" && !suggestedMins}
+                      onClick={() => setTimeMode(key)}
+                      className={`cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#354b9c] disabled:cursor-not-allowed disabled:opacity-45 ${
+                        effectiveMode === key
+                          ? "bg-[#354b9c] text-white shadow-sm"
+                          : "text-slate-600 hover:bg-white"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
 
                 {effectiveMode === "suggested" && (
-                  <div className="mt-4 rounded-2xl border border-brand-blue/15 bg-brand-soft/60 p-4 text-center">
-                    <p className="text-2xl font-extrabold tracking-tight tabular-nums text-brand-blue">
+                  <div className="rounded-xl border border-blue-200 bg-[#ebf1fc] px-4 py-3 text-center">
+                    <p className="text-2xl font-extrabold tabular-nums text-[#354b9c]">
                       {suggestedMins} min
                     </p>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {perQuestionSec}s per question × {total} questions
+                    <p className="mt-0.5 text-[11px] text-slate-600">
+                      {perQuestionSec}s / Q × {total} questions
                     </p>
                   </div>
                 )}
 
                 {effectiveMode === "manual" && (
-                  <div className="mt-4 rounded-2xl border border-brand-navy/5 bg-brand-bg p-4">
-                    <div className="flex items-center justify-between gap-4">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+                    <div className="flex items-center justify-between gap-3">
                       <label
                         htmlFor="manualMins"
-                        className="text-sm font-semibold text-slate-700"
+                        className="text-xs font-semibold text-slate-700"
                       >
                         Time (minutes)
                       </label>
@@ -706,18 +703,18 @@ export default function PracticeSetup() {
                         min="0"
                         inputMode="numeric"
                         placeholder="0"
-                        className="w-24 rounded-xl border border-brand-navy/10 bg-white px-3 py-2 text-center text-base font-extrabold tabular-nums text-brand-navy shadow-2xs focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
+                        className={`w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-center text-base font-extrabold tabular-nums ${focusClass}`}
                         value={manualMins}
                         onChange={(e) => setManualMins(e.target.value)}
                       />
                     </div>
                     {suggestedMins > 0 && (
-                      <p className="mt-2.5 text-xs text-slate-500">
+                      <p className="mt-2 text-[11px] text-slate-500">
                         Suggested: {suggestedMins} min{" "}
                         <button
                           type="button"
                           onClick={() => setManualMins(String(suggestedMins))}
-                          className="ml-1 font-semibold text-brand-blue underline underline-offset-2 hover:text-brand-navy"
+                          className="ml-1 cursor-pointer font-semibold text-[#354b9c] underline"
                         >
                           Use
                         </button>
@@ -727,22 +724,22 @@ export default function PracticeSetup() {
                 )}
 
                 {effectiveMode === "none" && (
-                  <div className="mt-4 rounded-2xl border border-brand-navy/5 bg-brand-bg p-4 text-center text-xs text-slate-600">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-center text-xs text-slate-600">
                     Koi limit nahi. Timer sirf tumhara time taken count karega.
                   </div>
                 )}
 
                 {timeLimitMins > 0 && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                     <label
                       htmlFor="timerMode"
-                      className="text-sm font-semibold text-slate-700"
+                      className="text-xs font-semibold text-slate-700"
                     >
                       When time is up
                     </label>
                     <select
                       id="timerMode"
-                      className="rounded-xl border border-brand-navy/10 bg-white px-3.5 py-2 text-sm font-medium text-brand-navy shadow-2xs focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
+                      className={`rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 ${focusClass}`}
                       value={timerMode}
                       onChange={(e) => setTimerMode(e.target.value)}
                     >
@@ -751,39 +748,37 @@ export default function PracticeSetup() {
                     </select>
                   </div>
                 )}
-              </section>
 
-              {/* ERROR ALERT */}
-              {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+                {error && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800"
+                  >
+                    <AlertCircle
+                      size={15}
+                      className="mt-0.5 shrink-0 text-rose-600"
+                      aria-hidden="true"
+                    />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleStart}
+                  className="mt-auto flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1f8f8b] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#197a77] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8f8b]"
                 >
-                  <AlertCircle
-                    size={18}
-                    className="mt-0.5 shrink-0 text-rose-600"
-                    aria-hidden="true"
-                  />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {/* START BUTTON */}
-              <button
-                type="button"
-                onClick={handleStart}
-                className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-brand-blue px-6 py-4 text-base font-bold text-white shadow-sm shadow-brand-blue/20 transition-colors hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
-              >
-                <Play size={18} fill="currentColor" aria-hidden="true" />
-                <span>
-                  Start Practice
-                  {timeLimitMins > 0 ? ` (${timeLimitMins} min)` : ""}
-                </span>
-              </button>
-            </div>
+                  <Play size={16} fill="currentColor" aria-hidden="true" />
+                  <span>
+                    Start Practice
+                    {timeLimitMins > 0 ? ` (${timeLimitMins} min)` : ""}
+                  </span>
+                </button>
+              </div>
+            </section>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
