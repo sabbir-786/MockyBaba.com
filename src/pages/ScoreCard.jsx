@@ -44,11 +44,23 @@ const DAY_OPTIONS = [
   { value: "week", label: "Last 7 days" },
 ];
 
-const LEVEL_OPTIONS = [
-  { value: "all", label: "All levels" },
-  { value: "prelims", label: "Prelims" },
-  { value: "mains", label: "Mains" },
+const EXAM_OPTIONS = [
+  { value: "all", label: "All exams" },
+  { value: "clerk-prelims", label: "Clerk Prelims" },
+  { value: "clerk-mains", label: "Clerk Mains" },
+  { value: "po-prelims", label: "PO Prelims" },
+  { value: "po-mains", label: "PO Mains" },
 ];
+
+// Old data has no Clerk/PO saved, so all of it counts as Clerk Prelims.
+const examKeyOf = (a) => {
+  const track = String(a?.track || a?.examTrack || "").toLowerCase();
+  if (track !== "clerk" && track !== "po") return "clerk-prelims";
+  const level = (a.examLevel || "prelims").toLowerCase() === "mains" ? "mains" : "prelims";
+  return `${track}-${level}`;
+};
+
+const examLabelOf = (a) => EXAM_OPTIONS.find((o) => o.value === examKeyOf(a)).label;
 
 const toMillis = (ts) => {
   if (!ts) return 0;
@@ -282,7 +294,7 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
   const [localError, setLocalError] = useState("");
 
   const accuracy = accuracyOf(a);
-  const isMains = (a.examLevel || "prelims").toLowerCase() === "mains";
+  const isMains = examKeyOf(a).endsWith("mains");
   const bookLabel = getBookLabel(a);
   const setLabel = getSetLabel(a);
   const ms = toMillis(a.submittedAt || a.startedAt);
@@ -347,7 +359,7 @@ function AttemptCard({ attempt: a, onReattempt, onView, onSaveMeta, onDelete }) 
                   : "border-emerald-200 bg-emerald-50 text-emerald-800"
               }`}
             >
-              {isMains ? "Mains" : "Prelims"}
+              {examLabelOf(a)}
             </span>
           </p>
         </div>
@@ -566,7 +578,7 @@ export default function ScoreCard() {
   const [dayFilter, setDayFilter] = usePersistedState(`cards:${uid}:day`, "all", restore);
   const [customDate, setCustomDate] = usePersistedState(`cards:${uid}:date`, "", restore);
   const [subject, setSubject] = usePersistedState(`cards:${uid}:subject`, "all", restore);
-  const [level, setLevel] = usePersistedState(`cards:${uid}:level`, "all", restore);
+  const [exam, setExam] = usePersistedState(`cards:${uid}:exam`, "all", restore);
   const [searchTerm, setSearchTerm] = usePersistedState(`cards:${uid}:search`, "", restore);
 
   useScrollRestore(`cards:${uid}:scroll`, !loading, restore);
@@ -686,7 +698,7 @@ export default function ScoreCard() {
       .filter((a) => {
         if (!matchesDay(attemptMs(a))) return false;
         if (subject !== "all" && a.subjectId !== subject) return false;
-        if (level !== "all" && (a.examLevel || "prelims").toLowerCase() !== level) return false;
+        if (exam !== "all" && examKeyOf(a) !== exam) return false;
         if (!q) return true;
 
         const haystack = [a.topicName, a.chapterName, a.subjectId, getRawBook(a), getRawSet(a)]
@@ -696,7 +708,7 @@ export default function ScoreCard() {
         return haystack.includes(q);
       })
       .sort((x, y) => attemptMs(y) - attemptMs(x));
-  }, [history, dayFilter, customDate, subject, level, searchTerm]);
+  }, [history, dayFilter, customDate, subject, exam, searchTerm]);
 
   const groups = useMemo(() => {
     const map = new Map();
@@ -715,13 +727,13 @@ export default function ScoreCard() {
   const overall = useMemo(() => summarize(filtered), [filtered]);
 
   const hasActiveFilter =
-    dayFilter !== "all" || subject !== "all" || level !== "all" || Boolean(searchTerm);
+    dayFilter !== "all" || subject !== "all" || exam !== "all" || Boolean(searchTerm);
 
   const resetFilters = () => {
     setDayFilter("all");
     setCustomDate("");
     setSubject("all");
-    setLevel("all");
+    setExam("all");
     setSearchTerm("");
   };
 
@@ -863,12 +875,12 @@ export default function ScoreCard() {
               />
             </FilterRow>
 
-            <FilterRow label="Exam level">
+            <FilterRow label="Exam">
               <Chips
-                label="Filter by exam level"
-                options={LEVEL_OPTIONS}
-                value={level}
-                onChange={setLevel}
+                label="Filter by exam"
+                options={EXAM_OPTIONS}
+                value={exam}
+                onChange={setExam}
               />
             </FilterRow>
 

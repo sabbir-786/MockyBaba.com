@@ -18,7 +18,7 @@ import { getTopUsers } from "../services/leaderboardService";
 import Hero from "../components/Hero";
 import SubjectCard from "../components/SubjectCard";
 
-const HOME_LEADERBOARD_LIMIT = 5;
+const HOME_LEADERBOARD_LIMIT = 3;
 
 const LEADERBOARD_TABS = [
   { value: "totalMarks", label: "Top Scorers" },
@@ -289,7 +289,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
           onClick={onViewAll}
           className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 border-t border-slate-100 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#354b9c]"
         >
-          View Top 10 <ArrowRight size={15} aria-hidden="true" />
+          View More <ArrowRight size={15} aria-hidden="true" />
         </button>
       </div>
     </section>
@@ -446,30 +446,7 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Bottom dark CTA banner */}
-      <section className="flex flex-col items-start gap-4 rounded-2xl bg-linear-to-r from-[#1a2438] via-[#22304a] to-[#293a59] px-5 py-4 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex items-center gap-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-slate-200">
-            <Shield size={20} aria-hidden="true" />
-          </span>
-          <div>
-            <h3 className="text-base font-bold text-white">
-              Consistency makes the difference.
-            </h3>
-            <p className="mt-0.5 text-sm text-slate-300">
-              Practice regularly, review mistakes, and improve speed and
-              accuracy.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => openSubject("reasoning")}
-          className="inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-teal-400/30 bg-[#3a7d8c] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#336e7b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 motion-reduce:transition-none sm:w-auto"
-        >
-          Keep practicing <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      </section>
+  
     </main>
   );
 }

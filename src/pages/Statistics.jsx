@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getUserExamHistory } from "../services/examService";
-import { DEFAULT_TOPICS } from "../services/topicService";
 import useScrollRestore from "../hooks/useScrollRestore";
 import SubjectCardStatics, { ChapterCollapseList } from "./SubjectCardStatics";
 
@@ -240,18 +239,21 @@ const toCardTest = (a) => {
   };
 };
 
-// topicId -> "clerk" | "po" | "both"
-const TOPIC_TRACKS = new Map(
-  Object.values(DEFAULT_TOPICS)
-    .flat()
-    .map((t) => [t.id, t.track])
-);
+// Same filter as the Score Cards page
+const EXAM_OPTIONS = [
+  { value: "all", label: "All exams" },
+  { value: "clerk-prelims", label: "Clerk Prelims" },
+  { value: "clerk-mains", label: "Clerk Mains" },
+  { value: "po-prelims", label: "PO Prelims" },
+  { value: "po-mains", label: "PO Mains" },
+];
 
-// Uses the exam saved on the attempt. If none is saved, decides from the topic.
-const trackOf = (a) => {
-  const saved = String(a?.track || a?.examTrack || "").toLowerCase();
-  if (saved === "clerk" || saved === "po") return saved;
-  return TOPIC_TRACKS.get(a?.topicId) || "both";
+// Old data has no Clerk/PO saved, so all of it counts as Clerk Prelims.
+const examKeyOf = (a) => {
+  const track = String(a?.track || a?.examTrack || "").toLowerCase();
+  if (track !== "clerk" && track !== "po") return "clerk-prelims";
+  const level = (a.examLevel || "prelims").toLowerCase() === "mains" ? "mains" : "prelims";
+  return `${track}-${level}`;
 };
 
 /* ------------------------------------------------------------------ */
@@ -597,8 +599,7 @@ function WeekBars({ attempts }) {
  *   /statistics?subject=reasoning  Chapters of that subject, each one collapsible
  *                                  (tap a chapter to show all its score cards)
  * Tapping a score card opens /statistics/:id. Back returns here with the same
- * chapters still open. Exam (clerk / po) and level (prelims / mains) ride
- * along as &exam=...&level=...
+ * chapters still open. The exam filter (e.g. po-mains) rides along as &exam=...
  */
 export default function Statistics() {
   const navigate = useNavigate();
@@ -614,7 +615,6 @@ export default function Statistics() {
 
   useScrollRestore(!loading);
 
-  const level = params.get("level") || "all";
   const exam = params.get("exam") || "all";
   const subjectId = params.get("subject");
   const view = subjectId ? 1 : 0;
@@ -650,8 +650,6 @@ export default function Statistics() {
   /* ----------------------------- navigation ----------------------------- */
   const buildUrl = (next = {}) => {
     const p = new URLSearchParams();
-    const lv = next.level ?? level;
-    if (lv !== "all") p.set("level", lv);
     const ex = next.exam ?? exam;
     if (ex !== "all") p.set("exam", ex);
     if (next.subject) p.set("subject", next.subject);
@@ -662,18 +660,19 @@ export default function Statistics() {
   // Opening a subject pushes a history entry and marks it as an in-page drill
   const go = (next) => navigate(buildUrl(next), { state: { drill: true } });
 
-  // Back: pop history if we drilled in (keeps the exact scroll spot above),
-  // otherwise (direct link / refresh in a new tab) jump to the subject list.
+  // Back inside Statistics: pop history if we drilled in (keeps the scroll spot),
+  // otherwise (direct link / refresh) jump to the subject list.
+  // Back on the subject list: previous page, or Home if there is none.
   const goUp = () => {
-    if (location.state?.drill) navigate(-1);
-    else navigate(buildUrl({}), { replace: true });
+    if (view === 0) {
+      if (location.key !== "default") navigate(-1);
+      else navigate("/");
+    } else if (location.state?.drill) {
+      navigate(-1);
+    } else {
+      navigate(buildUrl({}), { replace: true });
+    }
   };
-
-  const changeLevel = (lv) =>
-    navigate(buildUrl({ level: lv, subject: subjectId }), {
-      replace: true,
-      state: location.state,
-    });
 
   const changeExam = (ex) =>
     navigate(buildUrl({ exam: ex, subject: subjectId }), {
@@ -717,19 +716,12 @@ export default function Statistics() {
   };
 
   /* ------------------------------- data -------------------------------- */
-  const byLevel = useMemo(
-    () =>
-      history.filter((a) => {
-        if (level !== "all" && (a.examLevel || "prelims").toLowerCase() !== level) {
-          return false;
-        }
-        const track = trackOf(a);
-        return exam === "all" || track === "both" || track === exam;
-      }),
-    [history, level, exam]
+  const filtered = useMemo(
+    () => history.filter((a) => exam === "all" || examKeyOf(a) === exam),
+    [history, exam]
   );
 
-  const tree = useMemo(() => buildTree(byLevel), [byLevel]);
+  const tree = useMemo(() => buildTree(filtered), [filtered]);
 
   // Same tree, with every chapter's tests turned into small score cards
   const cardSubjects = useMemo(
@@ -747,8 +739,8 @@ export default function Statistics() {
 
   // Attempts in scope for the current page
   const scoped = useMemo(
-    () => (view === 1 ? subjectNode?.list || [] : byLevel),
-    [view, subjectNode, byLevel]
+    () => (view === 1 ? subjectNode?.list || [] : filtered),
+    [view, subjectNode, filtered]
   );
 
   const overall = useMemo(() => aggregate(scoped), [scoped]);
@@ -821,23 +813,21 @@ export default function Statistics() {
       {/* Title bar */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          {view > 0 && (
             <button
               type="button"
               onClick={goUp}
-              aria-label="Back to subjects"
+              aria-label={view === 0 ? "Go back" : "Back to subjects"}
               className={`mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-800 sm:px-3 sm:text-sm ${focusRing}`}
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">Subjects</span>
+              <span className="hidden sm:inline">{view === 0 ? "Back" : "Subjects"}</span>
             </button>
-          )}
           <div className="min-w-0">
             <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
               {notFound ? "Not found" : title}
             </h1>
             <p className="text-xs text-slate-500">
-              {notFound ? "This subject has no saved tests for the selected filters." : subtitle}
+              {notFound ? "This subject has no saved tests for the selected exam." : subtitle}
             </p>
           </div>
         </div>
@@ -891,36 +881,22 @@ export default function Statistics() {
 
       {!loading && history.length > 0 && (
         <>
-          {/* Exam and level filters (kept in the URL, so they survive Back) */}
+          {/* Exam filter (kept in the URL, so it survives Back) */}
           <Chips
             label="Filter by exam"
-            options={[
-              { value: "all", label: "Clerk + PO" },
-              { value: "clerk", label: "Clerk" },
-              { value: "po", label: "PO" },
-            ]}
+            options={EXAM_OPTIONS}
             value={exam}
             onChange={changeExam}
           />
-          <Chips
-            label="Filter by exam level"
-            options={[
-              { value: "all", label: "All levels" },
-              { value: "prelims", label: "Prelims" },
-              { value: "mains", label: "Mains" },
-            ]}
-            value={level}
-            onChange={changeLevel}
-          />
 
-          {byLevel.length === 0 ? (
+          {filtered.length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
               No attempts match this filter.
             </p>
           ) : notFound ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
               <p className="text-sm text-slate-500">
-                Nothing saved here for these filters. It may have been deleted.
+                Nothing saved here for this exam. It may have been deleted.
               </p>
               <button
                 type="button"
