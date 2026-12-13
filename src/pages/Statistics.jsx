@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getUserExamHistory } from "../services/examService";
+import { DEFAULT_TOPICS } from "../services/topicService";
 import useScrollRestore from "../hooks/useScrollRestore";
 import SubjectCardStatics, { ChapterCollapseList } from "./SubjectCardStatics";
 
@@ -237,6 +238,20 @@ const toCardTest = (a) => {
     time: a.timeTakenSeconds || 0,
     accuracy: calcAccuracy(correct, attemptedOf(a)),
   };
+};
+
+// topicId -> "clerk" | "po" | "both"
+const TOPIC_TRACKS = new Map(
+  Object.values(DEFAULT_TOPICS)
+    .flat()
+    .map((t) => [t.id, t.track])
+);
+
+// Uses the exam saved on the attempt. If none is saved, decides from the topic.
+const trackOf = (a) => {
+  const saved = String(a?.track || a?.examTrack || "").toLowerCase();
+  if (saved === "clerk" || saved === "po") return saved;
+  return TOPIC_TRACKS.get(a?.topicId) || "both";
 };
 
 /* ------------------------------------------------------------------ */
@@ -582,7 +597,8 @@ function WeekBars({ attempts }) {
  *   /statistics?subject=reasoning  Chapters of that subject, each one collapsible
  *                                  (tap a chapter to show all its score cards)
  * Tapping a score card opens /statistics/:id. Back returns here with the same
- * chapters still open. Exam level (prelims / mains) rides along as &level=...
+ * chapters still open. Exam (clerk / po) and level (prelims / mains) ride
+ * along as &exam=...&level=...
  */
 export default function Statistics() {
   const navigate = useNavigate();
@@ -599,6 +615,7 @@ export default function Statistics() {
   useScrollRestore(!loading);
 
   const level = params.get("level") || "all";
+  const exam = params.get("exam") || "all";
   const subjectId = params.get("subject");
   const view = subjectId ? 1 : 0;
 
@@ -635,6 +652,8 @@ export default function Statistics() {
     const p = new URLSearchParams();
     const lv = next.level ?? level;
     if (lv !== "all") p.set("level", lv);
+    const ex = next.exam ?? exam;
+    if (ex !== "all") p.set("exam", ex);
     if (next.subject) p.set("subject", next.subject);
     const s = p.toString();
     return s ? `/statistics?${s}` : "/statistics";
@@ -652,6 +671,12 @@ export default function Statistics() {
 
   const changeLevel = (lv) =>
     navigate(buildUrl({ level: lv, subject: subjectId }), {
+      replace: true,
+      state: location.state,
+    });
+
+  const changeExam = (ex) =>
+    navigate(buildUrl({ exam: ex, subject: subjectId }), {
       replace: true,
       state: location.state,
     });
@@ -694,10 +719,14 @@ export default function Statistics() {
   /* ------------------------------- data -------------------------------- */
   const byLevel = useMemo(
     () =>
-      history.filter(
-        (a) => level === "all" || (a.examLevel || "prelims").toLowerCase() === level
-      ),
-    [history, level]
+      history.filter((a) => {
+        if (level !== "all" && (a.examLevel || "prelims").toLowerCase() !== level) {
+          return false;
+        }
+        const track = trackOf(a);
+        return exam === "all" || track === "both" || track === exam;
+      }),
+    [history, level, exam]
   );
 
   const tree = useMemo(() => buildTree(byLevel), [byLevel]);
@@ -808,7 +837,7 @@ export default function Statistics() {
               {notFound ? "Not found" : title}
             </h1>
             <p className="text-xs text-slate-500">
-              {notFound ? "This subject has no saved tests for the selected exam level." : subtitle}
+              {notFound ? "This subject has no saved tests for the selected filters." : subtitle}
             </p>
           </div>
         </div>
@@ -862,7 +891,17 @@ export default function Statistics() {
 
       {!loading && history.length > 0 && (
         <>
-          {/* Exam level filter (kept in the URL, so it survives Back) */}
+          {/* Exam and level filters (kept in the URL, so they survive Back) */}
+          <Chips
+            label="Filter by exam"
+            options={[
+              { value: "all", label: "Clerk + PO" },
+              { value: "clerk", label: "Clerk" },
+              { value: "po", label: "PO" },
+            ]}
+            value={exam}
+            onChange={changeExam}
+          />
           <Chips
             label="Filter by exam level"
             options={[
@@ -881,7 +920,7 @@ export default function Statistics() {
           ) : notFound ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
               <p className="text-sm text-slate-500">
-                Nothing saved here for this exam level. It may have been deleted.
+                Nothing saved here for these filters. It may have been deleted.
               </p>
               <button
                 type="button"

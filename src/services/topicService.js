@@ -50,6 +50,10 @@ const PO_ONLY_PRELIMS = new Set([
   "Radar DI"
 ]);
 
+// code: "p" = prelims, "m" = mains. Mains tracks are left as they are.
+export const resolveTrack = (name, code, track) =>
+  code === "p" && PO_ONLY_PRELIMS.has(name) ? "po" : track;
+
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
@@ -101,7 +105,7 @@ const buildTopics = (subjectId, chapterId, defaults, items) => {
         chapterId,
         subjectId,
         examLevel,
-        track: code === "p" && PO_ONLY_PRELIMS.has(name) ? "po" : track,
+        track: resolveTrack(name, code, track),
         name,
         defaultTimePerQuestionSeconds: resolveTopicSeconds(timeOverride, defaults, code),
         order: counters[examLevel]

@@ -8,6 +8,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { DEFAULT_CHAPTERS } from "../services/topicService";
 
 /*
   Data shape this component reads (all fields optional except id / name):
@@ -174,6 +175,14 @@ const testsOf = (chapter) =>
     : Array.isArray(chapter.sets)
       ? chapter.sets
       : [];
+
+// Position of a chapter in the main chapter list (unknown chapters go last).
+const chapterOrder = (subjectId, chapter) => {
+  const match = (DEFAULT_CHAPTERS[subjectId] || []).find(
+    (c) => c.id === chapter.id || c.name === chapter.name,
+  );
+  return match?.order ?? Number.MAX_SAFE_INTEGER;
+};
 
 /* ---------- small building blocks ---------- */
 
@@ -532,9 +541,9 @@ export function ChapterCollapseList({
     remembered = { ...base, subjectId: subject.id, ...patch };
   };
 
-  // Lowest accuracy first; chapters without data go last.
+  // Same order as the main chapter list.
   const sorted = [...(subject.chapters ?? [])].sort(
-    (a, b) => (a.accuracy ?? 101) - (b.accuracy ?? 101),
+    (a, b) => chapterOrder(subject.id, a) - chapterOrder(subject.id, b),
   );
   const q = query.trim().toLowerCase();
   const chapters = q
@@ -568,7 +577,7 @@ export function ChapterCollapseList({
             Chapters
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Lowest accuracy first. Tap a chapter to show all its score cards.
+            Tap a chapter to show all its score cards.
           </p>
         </div>
         {sorted.length > 0 && (
