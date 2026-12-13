@@ -22,6 +22,23 @@ import {
   SUBJECT_META,
 } from "../services/topicService";
 
+// Same key as ChapterDashboard, so both pages stay in step
+const EXAM_KEY = "bankExamTrack";
+const EXAMS = [
+  { id: "clerk", label: "Clerk" },
+  { id: "po", label: "PO" },
+];
+
+const loadExam = (fallback) => {
+  try {
+    const saved = localStorage.getItem(EXAM_KEY);
+    if (saved === "clerk" || saved === "po") return saved;
+  } catch {
+    /* storage blocked: use fallback */
+  }
+  return fallback === "po" ? "po" : "clerk";
+};
+
 const formatNumber = (value) => new Intl.NumberFormat("en-IN").format(value);
 
 function getTimestampMillis(ts) {
@@ -171,15 +188,20 @@ export default function TopicDashboard() {
   const [topics, setTopics] = useState([]);
   const [attempts, setAttempts] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [track, setTrack] = useState("all"); // "all" | "clerk" | "po"
+  const [exam, setExam] = useState(() => loadExam(location.state?.track));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const hasTracks = useMemo(
-    () => topics.some((t) => t.track === "clerk" || t.track === "po"),
-    [topics]
-  );
+  const examLabel = exam === "po" ? "PO" : "Clerk";
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EXAM_KEY, exam);
+    } catch {
+      /* storage blocked: ignore */
+    }
+  }, [exam]);
 
   useEffect(() => {
     let isMounted = true;
@@ -187,7 +209,6 @@ export default function TopicDashboard() {
     async function loadTopicDashboard() {
       setLoading(true);
       setLoadError(false);
-      setTrack("all");
       try {
         const [chapterData, topicList, history] = await Promise.all([
           initialChapter
@@ -243,11 +264,20 @@ export default function TopicDashboard() {
     [attempts, normalizedLevel]
   );
 
+  // Topics that belong to the selected exam
+  const examTopics = useMemo(
+    () =>
+      topics.filter(
+        (t) => !t.track || t.track === "both" || t.track === exam
+      ),
+    [topics, exam]
+  );
+
   // The topic in this chapter + level that the user practiced most recently
   const lastPracticed = useMemo(() => {
     let bestTopic = null;
     let bestMs = 0;
-    for (const t of topics) {
+    for (const t of examTopics) {
       const ms = topicStatsMap.get(t.id)?.latestMs ?? 0;
       if (ms > bestMs) {
         bestMs = ms;
@@ -255,23 +285,15 @@ export default function TopicDashboard() {
       }
     }
     return bestTopic ? { topic: bestTopic, ms: bestMs } : null;
-  }, [topics, topicStatsMap]);
+  }, [examTopics, topicStatsMap]);
 
   const filteredTopics = useMemo(() => {
     const queryText = searchTerm.trim().toLowerCase();
-    return topics.filter((t) => {
-      const trackOk =
-        track === "all" || !t.track || t.track === "both" || t.track === track;
-      const textOk =
-        !queryText || String(t.name || "").toLowerCase().includes(queryText);
-      return trackOk && textOk;
-    });
-  }, [topics, searchTerm, track]);
-
-  const resetFilters = () => {
-    setSearchTerm("");
-    setTrack("all");
-  };
+    if (!queryText) return examTopics;
+    return examTopics.filter((t) =>
+      String(t.name || "").toLowerCase().includes(queryText)
+    );
+  }, [examTopics, searchTerm]);
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-brand-bg font-sans text-brand-navy antialiased">
@@ -304,13 +326,36 @@ export default function TopicDashboard() {
                       : "border-violet-200 bg-violet-50 text-violet-700"
                   }`}
                 >
-                  {normalizedLevel.toUpperCase()}
+                  {examLabel.toUpperCase()} {normalizedLevel.toUpperCase()}
                 </span>
               </div>
               <h1 className="mt-0.5 truncate text-base font-extrabold tracking-tight text-brand-navy sm:text-lg">
                 {chapter?.name || "Topics"} — {isPrelims ? "Prelims" : "Mains"}
               </h1>
             </div>
+          </div>
+
+          {/* CLERK | PO Selector */}
+          <div
+            role="group"
+            aria-label="Target exam"
+            className="flex shrink-0 gap-1 rounded-xl border border-brand-navy/10 bg-white p-1"
+          >
+            {EXAMS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={exam === id}
+                onClick={() => setExam(id)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-brand-blue sm:text-sm ${
+                  exam === id
+                    ? "bg-brand-blue text-white"
+                    : "text-slate-600 hover:bg-brand-soft"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
       </header>
@@ -341,13 +386,13 @@ export default function TopicDashboard() {
                 isPrelims ? "text-brand-blue" : "text-violet-600"
               }`}
             >
-              {isPrelims ? "PRELIMS PRACTICE" : "MAINS PRACTICE"}
+              {examLabel.toUpperCase()} {isPrelims ? "PRELIMS" : "MAINS"} PRACTICE
             </p>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-brand-navy">
               Topic-Wise Dashboard
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              {formatNumber(topics.length)} topics available for{" "}
+              {formatNumber(examTopics.length)} topics available for {examLabel}{" "}
               {isPrelims ? "Prelims" : "Mains"}. Select a topic to configure
               practice.
             </p>
@@ -380,41 +425,8 @@ export default function TopicDashboard() {
           </div>
         </div>
 
-        {/* Clerk / PO Track Filter */}
-        {hasTracks && (
-          <div
-            className="mb-5 flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Filter by exam track"
-          >
-            {[
-              ["all", "All Tracks"],
-              ["clerk", "Clerk Mains"],
-              ["po", "PO Mains"],
-            ].map(([key, label]) => {
-              const active = track === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTrack(key)}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none ${
-                    active
-                      ? isPrelims
-                        ? "border-brand-blue bg-brand-blue text-white focus-visible:outline-brand-blue"
-                        : "border-violet-600 bg-violet-600 text-white focus-visible:outline-violet-600"
-                      : "border-brand-navy/10 bg-white text-slate-600 hover:border-brand-blue/30 hover:bg-brand-soft hover:text-brand-navy"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* Legend + last practiced reminder */}
-        {!loading && topics.length > 0 && (
+        {!loading && examTopics.length > 0 && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-brand-navy/10 bg-white px-4 py-3 text-xs shadow-sm shadow-brand-navy/5">
             <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-slate-600">
               <li className="flex items-center gap-2">
@@ -451,23 +463,23 @@ export default function TopicDashboard() {
             <p className="text-sm font-medium text-slate-600">
               {searchTerm
                 ? `No topics found matching "${searchTerm}".`
-                : `No topics configured for ${normalizedLevel.toUpperCase()} yet.`}
+                : `No topics configured for ${examLabel} ${normalizedLevel.toUpperCase()} yet.`}
             </p>
-            {(searchTerm || track !== "all") && (
+            {searchTerm && (
               <button
                 type="button"
-                onClick={resetFilters}
+                onClick={() => setSearchTerm("")}
                 className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-brand-blue/20 bg-brand-soft px-4 py-2 text-xs font-semibold text-brand-blue transition-colors hover:bg-brand-blue hover:text-white motion-reduce:transition-none"
               >
-                Reset filters
+                Clear search
               </button>
             )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {filteredTopics.map((topic, idx) => {
+            {filteredTopics.map((topic) => {
               const stats = topicStatsMap.get(topic.id) || EMPTY_TOPIC_STATS;
-              const topicNum = String(topic.order || idx + 1).padStart(2, "0");
+              const topicNum = String(examTopics.indexOf(topic) + 1).padStart(2, "0");
               const isAttempted = stats.attemptsCount > 0;
               const isLast = lastPracticed?.topic.id === topic.id;
 
@@ -619,6 +631,7 @@ export default function TopicDashboard() {
                           chapter,
                           topic,
                           examLevel: normalizedLevel,
+                          track: exam,
                         },
                       })
                     }

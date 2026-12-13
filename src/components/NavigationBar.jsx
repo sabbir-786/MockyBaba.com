@@ -21,7 +21,7 @@ const NAV_ITEMS = [
 ];
 
 const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c]";
 
 export default function NavigationBar() {
   const { userProfile, currentUser, logout } = useAuth();
@@ -45,17 +45,15 @@ export default function NavigationBar() {
       .map((part) => part.charAt(0).toUpperCase())
       .join("") || "A";
 
-  const targetExam = userProfile?.targetExam || "SBI PO / Clerk";
+  const targetExam = userProfile?.targetExam || "SBI PO";
 
   const isActive = (path) =>
     path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 
-  // Close menu on route change
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
 
-  // Close menu on outside click or Escape
   useEffect(() => {
     if (!menuOpen) return undefined;
 
@@ -92,7 +90,7 @@ export default function NavigationBar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-brand-navy/10 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75">
+    <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md supports-[backdrop-filter]:bg-white/80">
       <div
         ref={wrapperRef}
         className="relative flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8 2xl:px-12"
@@ -106,13 +104,13 @@ export default function NavigationBar() {
           <img
             src={logo}
             alt=""
-            className="size-11 shrink-0 rounded-xl object-contain ring-1 ring-brand-navy/10"
+            className="size-10 shrink-0 rounded-xl object-contain ring-1 ring-slate-200/80"
           />
           <span className="min-w-0">
-            <span className="block truncate text-sm font-bold tracking-tight text-brand-navy sm:text-base">
+            <span className="block truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
               MockBaba
             </span>
-            <span className="hidden text-xs font-medium text-slate-500 lg:block">
+            <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
               Practice, improve, succeed
             </span>
           </span>
@@ -121,7 +119,7 @@ export default function NavigationBar() {
         {/* Desktop navigation */}
         <nav
           aria-label="Main"
-          className="hidden items-center gap-1 rounded-2xl border border-brand-navy/10 bg-brand-bg p-1 md:flex"
+          className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-slate-100/90 p-1 md:flex"
         >
           {NAV_ITEMS.map(({ path, label, icon: Icon }) => {
             const active = isActive(path);
@@ -131,15 +129,15 @@ export default function NavigationBar() {
                 type="button"
                 onClick={() => handleNavigate(path)}
                 aria-current={active ? "page" : undefined}
-                className={`flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors motion-reduce:transition-none ${focusRing} ${
+                className={`flex cursor-pointer items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors motion-reduce:transition-none ${focusRing} ${
                   active
-                    ? "bg-white text-brand-blue shadow-sm ring-1 ring-brand-blue/15"
-                    : "text-slate-600 hover:bg-brand-soft hover:text-brand-navy"
+                    ? "bg-[#354b9c] text-white shadow-sm"
+                    : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
                 }`}
               >
                 <Icon
-                  size={16}
-                  className={active ? "text-brand-blue" : "text-slate-400"}
+                  size={15}
+                  className={active ? "text-white" : "text-slate-500"}
                   aria-hidden="true"
                 />
                 <span>{label}</span>
@@ -150,10 +148,9 @@ export default function NavigationBar() {
 
         {/* Right side */}
         <div className="flex shrink-0 items-center gap-2.5">
-          <span className="hidden max-w-44 items-center gap-2 rounded-full border border-brand-blue/20 bg-brand-soft px-3 py-1.5 text-xs font-medium text-brand-navy xl:flex">
-            <Target
-              size={14}
-              className="shrink-0 text-brand-blue"
+          <span className="hidden max-w-44 items-center gap-2 rounded-full border border-blue-200/70 bg-[#ebf1fc] px-3.5 py-1.5 text-xs font-semibold text-[#233876] xl:flex">
+            <span
+              className="size-2 shrink-0 rounded-full bg-[#4b7bec]"
               aria-hidden="true"
             />
             <span className="truncate">{targetExam}</span>
@@ -166,10 +163,10 @@ export default function NavigationBar() {
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className={`flex size-11 cursor-pointer items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none md:hidden ${focusRing} ${
+            className={`flex size-10 cursor-pointer items-center justify-center rounded-xl border transition-colors motion-reduce:transition-none md:hidden ${focusRing} ${
               menuOpen
-                ? "border-brand-blue/30 bg-brand-soft text-brand-blue"
-                : "border-brand-navy/10 bg-white text-slate-600 hover:bg-brand-soft"
+                ? "border-[#354b9c]/30 bg-[#ebf1fc] text-[#354b9c]"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
             {menuOpen ? (
@@ -186,36 +183,36 @@ export default function NavigationBar() {
             aria-label="Account menu"
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className={`hidden size-10 cursor-pointer items-center justify-center rounded-full border text-xs font-bold transition-colors motion-reduce:transition-none md:flex ${focusRing} ${
+            className={`hidden size-9 cursor-pointer items-center justify-center rounded-full border text-xs font-bold transition-colors motion-reduce:transition-none md:flex ${focusRing} ${
               menuOpen
-                ? "border-brand-blue/40 bg-brand-blue/15 text-brand-blue"
-                : "border-brand-blue/20 bg-brand-soft text-brand-blue hover:bg-brand-blue/15"
+                ? "border-[#354b9c] bg-[#ebf1fc] text-[#354b9c]"
+                : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200/70"
             }`}
           >
             {initials}
           </button>
         </div>
 
-        {/* Dropdown: full-width panel on mobile, compact card on desktop */}
+        {/* Dropdown */}
         {menuOpen && (
           <div
             role="menu"
             aria-label="Navigation menu"
-            className="absolute inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-brand-navy/10 bg-white p-2 shadow-lg shadow-brand-navy/5 sm:inset-x-6 md:inset-x-auto md:right-6 md:w-72 lg:right-8 2xl:right-12"
+            className="absolute inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-lg shadow-slate-900/10 sm:inset-x-6 md:inset-x-auto md:right-6 md:w-72 lg:right-8 2xl:right-12"
           >
             {/* User info */}
-            <div className="flex items-center gap-3 rounded-xl bg-brand-bg px-3 py-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-blue/20 bg-brand-soft text-sm font-bold text-brand-blue">
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-[#ebf1fc] text-sm font-bold text-[#354b9c]">
                 {initials}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-brand-navy">
+                <p className="truncate text-sm font-semibold text-slate-900">
                   {displayName}
                 </p>
                 <p className="flex items-center gap-1.5 truncate text-xs text-slate-500">
                   <Target
                     size={12}
-                    className="shrink-0 text-brand-blue"
+                    className="shrink-0 text-[#354b9c]"
                     aria-hidden="true"
                   />
                   <span className="truncate">{targetExam}</span>
@@ -223,7 +220,7 @@ export default function NavigationBar() {
               </div>
             </div>
 
-            {/* Links (mobile only; desktop has inline nav) */}
+            {/* Links (mobile only) */}
             <div className="mt-2 space-y-1 md:hidden">
               {NAV_ITEMS.map(({ path, label, icon: Icon }) => {
                 const active = isActive(path);
@@ -236,13 +233,13 @@ export default function NavigationBar() {
                     aria-current={active ? "page" : undefined}
                     className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors motion-reduce:transition-none ${focusRing} ${
                       active
-                        ? "bg-brand-soft text-brand-blue"
-                        : "text-slate-700 hover:bg-brand-bg"
+                        ? "bg-[#354b9c] text-white"
+                        : "text-slate-700 hover:bg-slate-100"
                     }`}
                   >
                     <Icon
                       size={18}
-                      className={active ? "text-brand-blue" : "text-slate-400"}
+                      className={active ? "text-white" : "text-slate-400"}
                       aria-hidden="true"
                     />
                     <span>{label}</span>

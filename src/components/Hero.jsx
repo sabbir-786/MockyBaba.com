@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight, Play } from "lucide-react";
+import heroBg from "../assets/hero.svg";
 
 const formatNumber = (value) => new Intl.NumberFormat("en-IN").format(value ?? 0);
 
@@ -14,14 +15,17 @@ export default function Hero({
   const solved = statsUnavailable ? "—" : formatNumber(totals?.attempted);
 
   return (
-    <section className="rounded-3xl border border-brand-navy/10 bg-linear-to-br from-white via-brand-soft/60 to-brand-bg p-5 shadow-sm shadow-brand-navy/5 sm:p-8 lg:p-10">
-      <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
+    <section
+      className="relative overflow-hidden rounded-2xl bg-[#17295c] bg-cover bg-center px-6 py-6 text-white shadow-md shadow-slate-900/15 sm:px-8 sm:py-7 lg:px-10 lg:py-8"
+      style={{ backgroundImage: `url(${heroBg})` }}
+    >
+      <div className="relative z-10 grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
         {/* Greeting + actions */}
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-brand-navy sm:text-3xl lg:text-4xl">
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-[2.15rem]">
             Welcome back{firstName ? `, ${firstName}` : ""}
           </h1>
-          <p className="mt-2 max-w-md text-sm text-slate-600 sm:text-base">
+          <p className="mt-1.5 max-w-md text-sm text-slate-300 sm:text-base">
             Pick up where you left off.
           </p>
 
@@ -29,15 +33,15 @@ export default function Hero({
             <button
               type="button"
               onClick={onStartPractice}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand-blue/20 transition-colors hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-teal-400/30 bg-[#3a7d8c] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#336e7b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 motion-reduce:transition-none"
             >
-              <Play size={16} aria-hidden="true" />
+              <Play size={15} className="fill-current" aria-hidden="true" />
               Start practice
             </button>
             <button
               type="button"
               onClick={onOpenStatistics}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-blue/20 bg-white px-5 py-2.5 text-sm font-semibold text-brand-blue transition-colors hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue motion-reduce:transition-none"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
             >
               View statistics
               <ArrowRight size={16} aria-hidden="true" />
@@ -45,15 +49,23 @@ export default function Hero({
           </div>
         </div>
 
-        {/* Only the two key stats */}
-        <div className="grid grid-cols-2 rounded-2xl border border-brand-navy/10 bg-white p-4 text-center shadow-sm shadow-brand-navy/5">
-          <div>
-            <p className="text-xs text-slate-500">Practice sessions</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-brand-navy">{sessions}</p>
+        {/* Glassmorphic stats panel */}
+        <div className="grid grid-cols-2 divide-x divide-white/15 rounded-2xl border border-white/15 bg-white/10 px-4 py-4 text-center backdrop-blur-md">
+          <div className="px-2">
+            <p className="text-xs font-medium text-slate-300">
+              Practice sessions
+            </p>
+            <p className="mt-1.5 text-3xl font-bold tabular-nums text-white">
+              {sessions}
+            </p>
           </div>
-          <div className="border-l border-slate-100">
-            <p className="text-xs text-slate-500">Questions solved</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-brand-navy">{solved}</p>
+          <div className="px-2">
+            <p className="text-xs font-medium text-slate-300">
+              Questions solved
+            </p>
+            <p className="mt-1.5 text-3xl font-bold tabular-nums text-white">
+              {solved}
+            </p>
           </div>
         </div>
       </div>

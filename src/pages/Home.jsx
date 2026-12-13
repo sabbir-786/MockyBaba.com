@@ -6,8 +6,9 @@ import {
   Calculator,
   ChevronRight,
   Edit3,
-  GraduationCap,
   RefreshCw,
+  Shield,
+  Trophy,
   User,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -25,9 +26,9 @@ const LEADERBOARD_TABS = [
 ];
 
 const RANK_STYLES = [
-  "border-amber-200 bg-amber-50 text-amber-800",
-  "border-slate-200 bg-slate-100 text-slate-700",
-  "border-orange-200 bg-orange-50 text-orange-800",
+  "bg-[#354b9c] text-white border-transparent",
+  "bg-slate-200/80 text-slate-700 border-slate-200",
+  "bg-orange-100 text-orange-800 border-orange-200",
 ];
 
 const SUBJECTS = [
@@ -63,8 +64,11 @@ const SUBJECTS = [
   },
 ];
 
+// Subtle math & geometry notebook background watermark
+const MATH_PATTERN_BG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='360' viewBox='0 0 520 360'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-opacity='0.18' stroke-width='1.1'%3E%3Cpath d='M36 220 L120 220 L36 140 Z'/%3E%3Crect x='36' y='208' width='12' height='12'/%3E%3Ccircle cx='420' cy='270' r='34'/%3E%3Ccircle cx='452' cy='270' r='34'/%3E%3Cpath d='M280 55 h-8 v58 h8 M368 55 h8 v58 h-8'/%3E%3C/g%3E%3Cg fill='%2364748b' fill-opacity='0.17' font-family='Georgia, serif' font-style='italic' font-size='14'%3E%3Ctext x='24' y='44'%3Ef(x) = %E2%88%91 x%C2%B2 + 2bx + c%3C/text%3E%3Ctext x='295' y='74' font-style='normal' font-size='12'%3E0  1  1  0%3C/text%3E%3Ctext x='295' y='92' font-style='normal' font-size='12'%3E0  1  0  1%3C/text%3E%3Ctext x='295' y='110' font-style='normal' font-size='12'%3E0  0  1  1%3C/text%3E%3Ctext x='185' y='190'%3E2x + 2xy + 6 = 0%3C/text%3E%3Ctext x='210' y='312'%3E(5, 3, 2, 2, -1, ...)%3C/text%3E%3Ctext x='408' y='275' font-style='normal' font-size='12'%3EA%3C/text%3E%3Ctext x='460' y='275' font-style='normal' font-size='12'%3EB%3C/text%3E%3C/g%3E%3C/svg%3E")`;
+
 const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354b9c]";
 
 function getCurriculumCounts(subjectId) {
   const chapters = DEFAULT_CHAPTERS?.[subjectId] || [];
@@ -92,13 +96,20 @@ function getAttemptStats(items) {
   );
 }
 
-function Avatar({ src }) {
+function Avatar({ src, name, isTop }) {
   const [failedSrc, setFailedSrc] = useState(null);
+  const initial = (name || "").trim().charAt(0).toUpperCase();
 
   if (!src || failedSrc === src) {
     return (
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-brand-blue/20 bg-brand-soft text-brand-blue">
-        <User size={16} aria-hidden="true" />
+      <span
+        className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+          isTop
+            ? "bg-[#1f8f8b] text-white"
+            : "border border-slate-200 bg-slate-100 text-slate-600"
+        }`}
+      >
+        {initial || <User size={16} aria-hidden="true" />}
       </span>
     );
   }
@@ -109,7 +120,7 @@ function Avatar({ src }) {
       alt=""
       referrerPolicy="no-referrer"
       onError={() => setFailedSrc(src)}
-      className="size-9 shrink-0 rounded-full border border-brand-navy/10 object-cover"
+      className="size-9 shrink-0 rounded-full border border-slate-200 object-cover"
     />
   );
 }
@@ -149,17 +160,18 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         <div>
           <h2
             id="leaderboard-title"
-            className="text-xl font-bold tracking-tight text-brand-navy sm:text-2xl"
+            className="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900"
           >
-            Leaderboard
+            <Trophy size={20} className="text-slate-700" aria-hidden="true" />
+            <span>Leaderboard</span>
           </h2>
-          <p className="mt-1.5 text-sm leading-6 text-slate-500">
+          <p className="mt-1 text-xs leading-5 text-slate-500 sm:text-sm">
             Top {HOME_LEADERBOARD_LIMIT} aspirants. Tap a user to view details.
           </p>
         </div>
 
         <div
-          className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-brand-navy/10 bg-brand-bg p-1"
+          className="grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-200/80 bg-slate-100/90 p-1"
           role="group"
           aria-label="Sort leaderboard"
         >
@@ -169,10 +181,10 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
               type="button"
               aria-pressed={tab === item.value}
               onClick={() => setTab(item.value)}
-              className={`min-h-10 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors motion-reduce:transition-none ${focusRing} ${
+              className={`min-h-9 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none ${focusRing} ${
                 tab === item.value
-                  ? "bg-white text-brand-blue shadow-sm ring-1 ring-brand-blue/15"
-                  : "text-slate-600 hover:bg-brand-soft hover:text-brand-navy"
+                  ? "bg-[#354b9c] text-white shadow-sm"
+                  : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
               }`}
             >
               {item.label}
@@ -181,7 +193,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-brand-navy/10 bg-white shadow-sm shadow-brand-navy/5">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/5">
         {loading ? (
           <p role="status" className="py-10 text-center text-sm text-slate-500">
             Loading leaderboard...
@@ -192,7 +204,7 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
             <button
               type="button"
               onClick={() => setRetryKey((key) => key + 1)}
-              className="mt-3 inline-flex items-center gap-2 font-semibold underline underline-offset-4"
+              className="mt-3 inline-flex cursor-pointer items-center gap-2 font-semibold underline underline-offset-4"
             >
               <RefreshCw size={15} aria-hidden="true" /> Retry
             </button>
@@ -205,53 +217,62 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
           <ol className="divide-y divide-slate-100">
             {users.slice(0, HOME_LEADERBOARD_LIMIT).map((user, index) => {
               const isMe = user.userId === currentUserId;
+              const isFirst = index === 0;
 
               return (
                 <li key={user.id}>
                   <button
                     type="button"
                     onClick={() => onOpenUser(user)}
-                    className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-brand-bg motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue ${
-                      isMe ? "bg-brand-soft/60" : ""
+                    className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#354b9c] ${
+                      isFirst
+                        ? "bg-linear-to-r from-[#fef9e6] via-[#fdf3cf] to-[#fcefbf] hover:brightness-[0.98]"
+                        : isMe
+                          ? "bg-blue-50/60 hover:bg-blue-50"
+                          : "hover:bg-slate-50"
                     }`}
                   >
-                    <span className="flex min-w-0 items-center gap-3">
+                    <span className="flex min-w-0 items-center gap-2.5">
                       <span
                         className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums ${
                           RANK_STYLES[index] ||
-                          "border-slate-200 bg-slate-50 text-slate-600"
+                          "border-sky-200/70 bg-sky-50 text-sky-800"
                         }`}
                       >
                         {index + 1}
                       </span>
 
-                      <Avatar src={user.photoURL} />
+                      <Avatar
+                        src={user.photoURL}
+                        name={user.displayName}
+                        isTop={isFirst}
+                      />
 
                       <span className="min-w-0">
                         <span className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-brand-navy">
+                          <span className="truncate text-sm font-bold text-slate-900">
                             {user.displayName || "Student"}
                           </span>
                           {isMe && (
-                            <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-blue">
+                            <span className="shrink-0 rounded-full bg-amber-200/70 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
                               You
                             </span>
                           )}
                         </span>
-                        <span className="block truncate text-xs text-slate-500">
+                        <span className="block truncate text-[11px] text-slate-600">
                           {user.totalSets || 0} sets, {user.accuracy || 0}% accuracy
                         </span>
                       </span>
                     </span>
 
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-sm font-bold tabular-nums text-brand-navy">
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <span className="text-xs font-bold tabular-nums text-slate-900 sm:text-sm">
                         {tab === "totalMarks"
                           ? `${user.totalMarks ?? 0} pts`
                           : `${user.totalAttempted ?? 0} Qs`}
                       </span>
                       <ChevronRight
-                        size={16}
+                        size={15}
                         className="text-slate-400"
                         aria-hidden="true"
                       />
@@ -266,9 +287,9 @@ function HomeLeaderboard({ currentUserId, onViewAll, onOpenUser }) {
         <button
           type="button"
           onClick={onViewAll}
-          className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-slate-100 bg-brand-bg px-4 py-3 text-sm font-semibold text-brand-blue transition-colors hover:bg-brand-soft motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue"
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 border-t border-slate-100 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#354b9c]"
         >
-          View Top 10 <ArrowRight size={16} aria-hidden="true" />
+          View Top 10 <ArrowRight size={15} aria-hidden="true" />
         </button>
       </div>
     </section>
@@ -351,8 +372,10 @@ export default function Home() {
     navigate(`/leaderboard/${user.userId}`, { state: { profile: user } });
 
   return (
-    // Full width, no max-w / mx-auto. flex-1 fills the height Layout gives us.
-    <main className="flex w-full min-w-0 flex-1 flex-col gap-5 px-4 py-4 text-slate-700 sm:px-6 lg:gap-6 lg:px-8 lg:py-5 2xl:px-12">
+    <main
+      className="flex w-full min-w-0 flex-1 flex-col gap-5 bg-[#f6f8fc] px-4 py-4 text-slate-700 sm:px-6 lg:gap-6 lg:px-8 lg:py-5 2xl:px-12"
+      style={{ backgroundImage: MATH_PATTERN_BG }}
+    >
       <Hero
         firstName={firstName}
         totals={totals}
@@ -373,15 +396,14 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setReloadKey((key) => key + 1)}
-            className="inline-flex min-h-10 items-center gap-2 font-semibold underline underline-offset-4 hover:text-amber-700"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 font-semibold underline underline-offset-4 hover:text-amber-700"
           >
             <RefreshCw size={15} aria-hidden="true" /> Retry
           </button>
         </div>
       )}
 
-      {/* Main area: subjects on the left, leaderboard on the right (laptop+).
-          Stacks on tablet/mobile with subjects first. */}
+      {/* Main area: subjects on the left, leaderboard on the right */}
       <div className="grid min-w-0 flex-1 grid-cols-1 content-start gap-6 lg:grid-cols-12 lg:items-start">
         {/* Subject Cards */}
         <section
@@ -389,28 +411,18 @@ export default function Home() {
           className="min-w-0 scroll-mt-24 lg:col-span-8 xl:col-span-9"
           aria-labelledby="subject-title"
         >
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2
-                id="subject-title"
-                className="text-xl font-bold tracking-tight text-brand-navy sm:text-2xl"
-              >
-                Choose your practice subject
-              </h2>
-              <p className="mt-1.5 text-sm leading-6 text-slate-500">
-                Focused question practice for your bank exam preparation.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand-navy/10 bg-white px-4 py-2 text-xs font-medium text-slate-600">
-              <span
-                className="size-2 rounded-full bg-brand-blue"
-                aria-hidden="true"
-              />
-              3 practice modes
-            </span>
+          <div className="mb-4">
+            <h2
+              id="subject-title"
+              className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl"
+            >
+              Choose your practice subject
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-slate-500">
+              Focused question practice for your bank exam preparation.
+            </p>
           </div>
 
-          {/* auto-fit: 1 column on phones, 2-3 on laptops, never overflows */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-4">
             {summaries.map((subject) => (
               <SubjectCard
@@ -434,17 +446,17 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Bottom CTA */}
-      <section className="flex flex-col items-start gap-4 rounded-2xl border border-brand-blue/15 bg-brand-soft/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex items-start gap-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-brand-blue/15 bg-white text-brand-blue">
-            <GraduationCap size={22} aria-hidden="true" />
+      {/* Bottom dark CTA banner */}
+      <section className="flex flex-col items-start gap-4 rounded-2xl bg-linear-to-r from-[#1a2438] via-[#22304a] to-[#293a59] px-5 py-4 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-center gap-4">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-slate-200">
+            <Shield size={20} aria-hidden="true" />
           </span>
           <div>
-            <h3 className="font-bold text-brand-navy">
+            <h3 className="text-base font-bold text-white">
               Consistency makes the difference.
             </h3>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
+            <p className="mt-0.5 text-sm text-slate-300">
               Practice regularly, review mistakes, and improve speed and
               accuracy.
             </p>
@@ -453,7 +465,7 @@ export default function Home() {
         <button
           type="button"
           onClick={() => openSubject("reasoning")}
-          className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-brand-blue/20 bg-white px-4 py-2.5 text-sm font-semibold text-brand-blue transition-colors hover:bg-brand-soft motion-reduce:transition-none sm:w-auto ${focusRing}`}
+          className="inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-teal-400/30 bg-[#3a7d8c] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#336e7b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 motion-reduce:transition-none sm:w-auto"
         >
           Keep practicing <ArrowRight size={16} aria-hidden="true" />
         </button>

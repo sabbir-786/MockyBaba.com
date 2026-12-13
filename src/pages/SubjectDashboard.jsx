@@ -10,7 +10,26 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getUserExamHistory } from "../services/examService";
-import { getChaptersBySubject, SUBJECT_META } from "../services/topicService";
+import {
+  DEFAULT_TOPICS,
+  getChaptersBySubject,
+  SUBJECT_META,
+} from "../services/topicService";
+
+// Same key as ChapterDashboard and TopicDashboard
+const EXAM_KEY = "bankExamTrack";
+const EXAMS = [
+  { id: "clerk", label: "Clerk" },
+  { id: "po", label: "PO" },
+];
+
+const loadExam = () => {
+  try {
+    return localStorage.getItem(EXAM_KEY) === "po" ? "po" : "clerk";
+  } catch {
+    return "clerk";
+  }
+};
 
 const formatNumber = (value) => new Intl.NumberFormat("en-IN").format(value);
 
@@ -93,9 +112,21 @@ export default function SubjectDashboard() {
   const [chapters, setChapters] = useState([]);
   const [attempts, setAttempts] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [exam, setExam] = useState(loadExam);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Manual answer sheets are the same for both exams
+  const showExamSwitch = normalizedSubjectId !== "manual";
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EXAM_KEY, exam);
+    } catch {
+      /* storage blocked: ignore */
+    }
+  }, [exam]);
 
   useEffect(() => {
     let isMounted = true;
@@ -105,7 +136,7 @@ export default function SubjectDashboard() {
       setLoadError(false);
       try {
         const [chapterList, history] = await Promise.all([
-          getChaptersBySubject(normalizedSubjectId),
+          getChaptersBySubject(normalizedSubjectId, exam),
           currentUser?.uid
             ? getUserExamHistory(currentUser.uid)
             : Promise.resolve([]),
@@ -129,11 +160,22 @@ export default function SubjectDashboard() {
     return () => {
       isMounted = false;
     };
-  }, [normalizedSubjectId, currentUser?.uid, reloadKey]);
+  }, [normalizedSubjectId, currentUser?.uid, exam, reloadKey]);
+
+  // Drop attempts on topics that are hidden for the selected exam
+  const examAttempts = useMemo(() => {
+    const hidden = new Set(
+      Object.values(DEFAULT_TOPICS)
+        .flat()
+        .filter((t) => t.track !== "both" && t.track !== exam)
+        .map((t) => t.id)
+    );
+    return attempts.filter((a) => !hidden.has(a.topicId));
+  }, [attempts, exam]);
 
   const chapterStatsMap = useMemo(
-    () => buildChapterStatsMap(attempts),
-    [attempts]
+    () => buildChapterStatsMap(examAttempts),
+    [examAttempts]
   );
 
   const filteredChapters = useMemo(() => {
@@ -146,10 +188,10 @@ export default function SubjectDashboard() {
 
   const subjectAttemptsCount = useMemo(
     () =>
-      attempts.filter(
+      examAttempts.filter(
         (a) => String(a.subjectId || "").toLowerCase() === normalizedSubjectId
       ).length,
-    [attempts, normalizedSubjectId]
+    [examAttempts, normalizedSubjectId]
   );
 
   return (
@@ -177,6 +219,31 @@ export default function SubjectDashboard() {
               </p>
             </div>
           </div>
+
+          {/* CLERK | PO Selector */}
+          {showExamSwitch && (
+            <div
+              role="group"
+              aria-label="Target exam"
+              className="flex shrink-0 gap-1 rounded-xl border border-brand-navy/10 bg-white p-1"
+            >
+              {EXAMS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={exam === id}
+                  onClick={() => setExam(id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-brand-blue sm:text-sm ${
+                    exam === id
+                      ? "bg-brand-blue text-white"
+                      : "text-slate-600 hover:bg-brand-soft"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 

@@ -23,6 +23,34 @@ export const SUBJECT_META = {
 };
 
 /* ------------------------------------------------------------------ */
+/* Clerk vs PO (Prelims)                                               */
+/* Topics listed here are PO only. All other prelims topics are shown  */
+/* to both Clerk and PO. Mains tracks are set on the topic tuples.     */
+/* ------------------------------------------------------------------ */
+const PO_ONLY_PRELIMS = new Set([
+  // Reasoning
+  "Triangular Arrangement",
+  "Pentagonal/Hexagonal Arrangement",
+  "Heptagonal/Octagonal Arrangement",
+  "Vacant Place Based Arrangement",
+  "Year Based Puzzles",
+  "Date + Month Based Puzzles",
+  "Post Based Puzzles",
+  "Floor + Flat Based Puzzles",
+  "Selection Based Puzzles",
+  "Vacant Place Based Puzzles",
+  "Coded Blood Relation",
+  "Coded Direction & Distance",
+  "Axis Based Direction & Distance",
+
+  // Aptitude
+  "Mixed DI",
+  "Caselet DI (Prelims)",
+  "Caselet DI (Venn DI)",
+  "Radar DI"
+]);
+
+/* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 const slugify = (text) =>
@@ -35,6 +63,12 @@ const slugify = (text) =>
 const sortByOrder = (items) =>
   [...items].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
+// track: null = show everything; "clerk" or "po" hides topics meant for the other exam
+const filterByTrack = (topics, track) => {
+  if (!track) return topics;
+  return topics.filter((t) => !t.track || t.track === "both" || t.track === track);
+};
+
 /**
  * Topic tuple: [name, levels, timeOverride, track]
  *  - levels: "p" = Prelims, "m" = Mains, "pm" = both
@@ -42,6 +76,7 @@ const sortByOrder = (items) =>
  *  - timeOverride (optional): number (seconds) | { p, m } | null
  *            Falls back to the chapter's defaults { p, m } when omitted
  *  - track (optional): "both" (default) | "clerk" | "po"
+ *            Prelims topics in PO_ONLY_PRELIMS are always "po"
  */
 const LEVEL_CODES = { p: "prelims", m: "mains" };
 
@@ -66,7 +101,7 @@ const buildTopics = (subjectId, chapterId, defaults, items) => {
         chapterId,
         subjectId,
         examLevel,
-        track,
+        track: code === "p" && PO_ONLY_PRELIMS.has(name) ? "po" : track,
         name,
         defaultTimePerQuestionSeconds: resolveTopicSeconds(timeOverride, defaults, code),
         order: counters[examLevel]
@@ -317,10 +352,17 @@ const ALL_DEFAULT_TOPICS = Object.values(DEFAULT_TOPICS).flat();
 /* Chapters (in your sequence)                                         */
 /* levels: "p" | "m" | "pm"                                            */
 /* ------------------------------------------------------------------ */
-const countTopics = (chapterId) =>
-  DEFAULT_TOPICS[chapterId]
-    ? new Set(DEFAULT_TOPICS[chapterId].map((t) => t.name)).size
-    : 3;
+// Unique topic names, optionally limited to one exam (track) and one level
+const countTopics = (chapterId, track = null, examLevel = null) => {
+  const topics = DEFAULT_TOPICS[chapterId];
+  if (!topics) return 3;
+
+  const level = examLevel?.toLowerCase();
+  const visible = filterByTrack(topics, track).filter(
+    (t) => !level || t.examLevel === level
+  );
+  return new Set(visible.map((t) => t.name)).size;
+};
 
 const makeChapter = (subjectId, order, id, name, levels = "pm", extra = {}) => ({
   id,
@@ -398,12 +440,6 @@ function findDefaultChapterById(chapterId) {
   return null;
 }
 
-// track: null = show everything; "clerk" or "po" hides topics meant for the other exam
-const filterByTrack = (topics, track) => {
-  if (!track) return topics;
-  return topics.filter((t) => !t.track || t.track === "both" || t.track === track);
-};
-
 export const getDefaultTimeForChapter = (chapterId, examLevel = "prelims") => {
   const code = (examLevel || "prelims").toLowerCase() === "mains" ? "m" : "p";
   const chapterTimers = CHAPTER_DEFAULT_TIMERS[chapterId];
@@ -420,7 +456,8 @@ export const getDefaultTimeForTopic = (topicId, examLevel = "prelims") => {
 /* ------------------------------------------------------------------ */
 /* Public API                                                          */
 /* ------------------------------------------------------------------ */
-export const getChaptersBySubject = async (subjectId) => {
+// track and examLevel are optional; they only affect the default topic counts
+export const getChaptersBySubject = async (subjectId, track = null, examLevel = null) => {
   const normalized = (subjectId || "").toLowerCase();
 
   try {
@@ -435,7 +472,14 @@ export const getChaptersBySubject = async (subjectId) => {
     console.warn("Falling back to default chapter list:", err.message);
   }
 
-  return DEFAULT_CHAPTERS[normalized] || [];
+  return (DEFAULT_CHAPTERS[normalized] || []).map((chapter) => ({
+    ...chapter,
+    totalTopics: countTopics(
+      chapter.id,
+      track,
+      chapter.skipLevel ? "prelims" : examLevel
+    )
+  }));
 };
 
 export const getChapterById = async (chapterId) => {
